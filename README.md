@@ -101,6 +101,48 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
+### Access from another device
+
+Reaching the app from a phone, tablet or second machine is not just a bind-address
+change. **Browsers expose `getUserMedia` only in a secure context**, and localhost is the
+one plain-HTTP origin that qualifies — served at any other address over HTTP the page
+loads normally and the microphone silently refuses, with no useful error. TLS is a
+prerequisite, not a hardening step.
+
+```bash
+# 1. Certificate covering every private address on this machine
+python server/make_cert.py
+
+# 2. Open the network path (elevated PowerShell — starts ZeroTier if present,
+#    sets the interface to Private, adds firewall rules scoped to Private)
+powershell -ExecutionPolicy Bypass -File scripts\enable-network-access.ps1
+
+# 3. Serve on all interfaces
+cd server && uvicorn main:app --host 0.0.0.0 --port 8000 \
+    --ssl-keyfile certs/dev-key.pem --ssl-certfile certs/dev-cert.pem
+npm run dev -- --host 0.0.0.0
+```
+
+Set `ALLOW_PRIVATE_NETWORK_ORIGINS=1` so the backend accepts requests from the private
+origin. Then open `https://<address>:5173` on the other device and accept the certificate
+warning once — after that the origin is a secure context and the microphone works.
+
+Vite picks up the certificate automatically when it exists, and the frontend derives both
+scheme and host from the page, so no per-device configuration is needed.
+
+> **No authentication.** Any device that can route to this machine can open the app and
+> dictate. That is defensible on a private overlay you control membership of; it is not on
+> a shared network. `scripts\enable-network-access.ps1 -Revert` closes the ports again.
+
+Common causes when it still does not connect:
+
+| Symptom | Cause |
+|---|---|
+| Connection refused on an overlay address | ZeroTier/Tailscale service stopped — the adapter shows `Disconnected` and the address `Tentative` |
+| Connection times out from another device | Firewall. The interface is on the Public profile, which blocks inbound by default |
+| Page loads, microphone does nothing | Served over HTTP, or the certificate warning was never accepted |
+| Page loads, backend calls fail | `ALLOW_PRIVATE_NETWORK_ORIGINS` not set, so CORS rejects the origin |
+
 ### Choosing models
 
 `WHISPER_MODEL` is the accuracy lever. `tiny` is for development only — it produced every
