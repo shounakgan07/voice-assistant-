@@ -181,19 +181,23 @@ def transcribe_final(
     for seg in segments:
         parts.append(seg.text)
         for w in (seg.words or []):
+            # Cast through Python scalars. CTranslate2 hands back numpy types,
+            # and json.dumps rejects numpy.bool_ / numpy.float32 outright --
+            # the whole response 500s rather than degrading.
+            probability = float(w.probability)
             words.append({
                 "word": w.word,
-                "start": round(w.start, 2),
-                "end": round(w.end, 2),
-                "probability": round(w.probability, 3),
-                "low_confidence": w.probability < config.LOW_CONFIDENCE_THRESHOLD,
+                "start": round(float(w.start), 2),
+                "end": round(float(w.end), 2),
+                "probability": round(probability, 3),
+                "low_confidence": bool(probability < config.LOW_CONFIDENCE_THRESHOLD),
             })
 
     return {
         "text": "".join(parts).strip(),
-        "language": info.language,
-        "language_probability": round(getattr(info, "language_probability", 0.0) or 0.0, 3),
-        "duration": round(getattr(info, "duration", 0.0) or 0.0, 2),
+        "language": str(info.language),
+        "language_probability": round(float(getattr(info, "language_probability", 0.0) or 0.0), 3),
+        "duration": round(float(getattr(info, "duration", 0.0) or 0.0), 2),
         "words": words,
     }
 

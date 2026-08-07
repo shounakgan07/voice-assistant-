@@ -114,9 +114,19 @@ for _form, _line in [("Tab", "Tabamoxicillin 500mg"), ("Cap", "Capgabapentin 300
     check(f"{_form} survives correction", _form in correct(_line).text,
           f"{_line!r} -> {correct(_line).text!r}")
 
-# Ordinary words beginning with a form abbreviation must not be split apart.
+# Voiced/unvoiced confusion on the form. Whisper produced "Tapamoxicillin"
+# from real audio; the final consonant of Tab/Cap is unvoiced in speech and ASR
+# routinely picks the wrong one.
+expect_contains("misheard 'Tap' glued", "Tapamoxicillin 500 mg", "Tab Amoxicillin")
+expect_contains("misheard 'Tap' separate", "Tap Amoxicillin 500 mg", "Tab Amoxicillin")
+expect_contains("misheard 'Cab' glued", "Cabgabapentin 300 mg", "Cap Gabapentin")
+expect_contains("misheard 'Sip' becomes Syp", "Sip Paracetamol 5 ml", "Syp Paracetamol")
+
+# ...but only when a drug follows. These form words are ordinary English too.
 expect_unchanged("'injection' is not split", "take the injection now")
 expect_unchanged("'capsules' is not split", "two capsules daily")
+check("'tap water' is not a dosage form", "Tab" not in correct("turn on the tap water").text,
+      correct("turn on the tap water").text)
 
 # Dose and route must survive a drug correction.
 check("dose survives", "500" in correct("Tab met foreman 500 bd").text,

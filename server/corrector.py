@@ -318,38 +318,61 @@ def _best_candidate(phrase: str) -> tuple[str | None, float]:
     return best, best_score
 
 
-_GLUED_FORM_RE = re.compile(
-    r"\b(tabs?|caps?|syps?|syrs?|injs?|susps?|tablets?|capsules?|syrups?)([a-z]{5,})\b",
-    re.IGNORECASE,
-)
+# Spoken dosage forms and the ways Whisper renders them. "tap"/"cab" are not
+# typos: the final consonant of "Tab"/"Cap" is unvoiced in speech, and ASR
+# routinely picks the wrong one. They only ever resolve to a form when a drug
+# name follows, so "tap water" is unaffected.
+_FORM_FIXES = {
+    "tab": "Tab", "tabs": "Tab", "tap": "Tab", "taps": "Tab", "tablet": "Tab",
+    "tablets": "Tab", "tob": "Tab",
+    "cap": "Cap", "caps": "Cap", "cab": "Cap", "capsule": "Cap", "capsules": "Cap",
+    "syp": "Syp", "syr": "Syp", "syrup": "Syp", "sip": "Syp",
+    "inj": "Inj", "injs": "Inj", "injection": "Inj",
+    "susp": "Susp", "suspension": "Susp",
+}
+
+_FORM_ALTERNATION = "|".join(sorted(_FORM_FIXES, key=len, reverse=True))
+_GLUED_FORM_RE = re.compile(rf"\b({_FORM_ALTERNATION})([a-z]{{5,}})\b", re.IGNORECASE)
+_SEPARATE_FORM_RE = re.compile(rf"\b({_FORM_ALTERNATION})\s+([A-Za-z]{{5,}})\b", re.IGNORECASE)
+
+
+def _resolves_to_drug(word: str) -> bool:
+    candidate, score = _best_candidate(word)
+    # The correction floor, not the confident bar: the drug name is often
+    # misheard as well as glued, so it scores lower than a clean name
+    # ("Tabatorvestat in" -> "atorvestat", 88.1). Splitting is also the safer
+    # error -- a wrong split leaves both halves readable, and the span matcher
+    # rejoins them if they belong together ("atorvestat in" -> Atorvastatin,
+    # 96.7). The margin against real words is wide: "ection", from "injection",
+    # scores 70.9 and "ception" 42.1.
+    return bool(candidate) and score >= config.CORRECTION_MIN_SCORE
 
 
 def _split_glued_forms(text: str) -> str:
-    """Separate a dosage form fused to the drug name that follows it.
+    """Fix dosage forms fused to, or misheard before, a drug name.
 
-    Priming makes Whisper spell the drug correctly but it often drops the word
-    boundary, emitting "Tabamoxicillin" for "Tab Amoxicillin". Left joined, the
-    token keys to `tbmksln` instead of `amksln` and never reaches its entry.
+    Priming makes Whisper spell the drug right but it frequently drops the word
+    boundary ("Tabamoxicillin"). Joined, the token keys to `tbmksln` rather
+    than `amksln` and never reaches its entry.
 
-    The split is applied only when the remainder actually resolves to a drug.
-    A blind regex would turn "injection" into "Inj ection" and "capsules" into
-    "Cap sules", since those words genuinely begin with a form abbreviation.
+    Both rewrites are gated on the following word actually resolving to a drug.
+    Without that gate a blind regex turns "injection" into "Inj ection" and
+    "tap water" into "Tab water".
     """
-    def maybe_split(match: re.Match) -> str:
+    def split_glued(match: re.Match) -> str:
         form, tail = match.group(1), match.group(2)
-        candidate, score = _best_candidate(tail)
-        # Splitting at the correction floor rather than the confident bar: the
-        # tail is often misheard as well as glued, so it scores lower than a
-        # clean name ("Tabatorvestat in" -> "atorvestat", 88.1). Splitting is
-        # also the safer of the two errors -- a wrong split leaves both halves
-        # readable, and the span matcher rejoins them if they belong together
-        # ("atorvestat in" -> Atorvastatin, 96.7). The margin against real
-        # words is wide: "ection" from "injection" scores 70.9, "ception" 42.1.
-        if candidate and score >= config.CORRECTION_MIN_SCORE:
-            return f"{form} {tail}"
+        if _resolves_to_drug(tail):
+            return f"{_FORM_FIXES[form.lower()]} {tail}"
         return match.group(0)
 
-    return _GLUED_FORM_RE.sub(maybe_split, text)
+    def fix_separate(match: re.Match) -> str:
+        form, word = match.group(1), match.group(2)
+        canonical = _FORM_FIXES[form.lower()]
+        if form != canonical and _resolves_to_drug(word):
+            return f"{canonical} {word}"
+        return match.group(0)
+
+    return _SEPARATE_FORM_RE.sub(fix_separate, _GLUED_FORM_RE.sub(split_glued, text))
 
 
 def _has_novel_content(phrase: str) -> bool:
