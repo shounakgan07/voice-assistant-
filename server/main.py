@@ -196,6 +196,17 @@ async def dictate(websocket: WebSocket) -> None:
         "draft_enabled": config.DRAFT_ENABLED,
     })
 
+    # Serialises sends: draft passes complete on background tasks and would
+    # otherwise interleave frames with the receive loop's own sends.
+    send_lock = asyncio.Lock()
+    draft_tasks: set[asyncio.Task] = set()
+
+    async def run_draft_and_send() -> None:
+        snapshot = await asyncio.to_thread(session.run_draft)
+        if snapshot and not session.closed:
+            async with send_lock:
+                await websocket.send_json(snapshot)
+
     try:
         while True:
             message = await websocket.receive()
@@ -206,42 +217,60 @@ async def dictate(websocket: WebSocket) -> None:
             if (payload := message.get("bytes")) is not None:
                 session.add_audio(streaming.pcm16_to_float32(payload))
                 if session.should_run_draft():
-                    # Off the event loop: a draft pass is CPU-bound and would
-                    # otherwise stall audio reception, which loses speech.
-                    snapshot = await asyncio.to_thread(session.run_draft)
-                    if snapshot:
-                        await websocket.send_json(snapshot)
+                    # Detached deliberately. `await`ing here would keep the
+                    # draft off the event loop but still suspend this receive
+                    # loop for its duration, so no audio is read while it runs.
+                    # The session's window then stops growing, every subsequent
+                    # pass re-transcribes the same stale audio and returns the
+                    # same text, and the tail of the dictation never reaches
+                    # the draft at all. Observed directly: drafts 9-14 of a 20 s
+                    # recording were byte-identical and the last four seconds
+                    # were missing. session.should_run_draft() already refuses
+                    # to overlap passes, so nothing here can pile up.
+                    task = asyncio.create_task(run_draft_and_send())
+                    draft_tasks.add(task)
+                    task.add_done_callback(draft_tasks.discard)
                 continue
 
             if (text := message.get("text")) is not None:
                 if '"stop"' not in text and "'stop'" not in text:
                     continue
 
+                # Closing first stops any in-flight draft from emitting after
+                # the final transcript and appearing to overwrite it.
                 session.close()
+
                 audio = session.full_audio()
                 if audio.size == 0:
-                    await websocket.send_json({"type": "final", "transcript": "", "empty": True})
+                    async with send_lock:
+                        await websocket.send_json({"type": "final", "transcript": "", "empty": True})
                     break
 
-                await websocket.send_json({"type": "transcribing", "duration_s": round(session.duration_s, 1)})
+                async with send_lock:
+                    await websocket.send_json({
+                        "type": "transcribing",
+                        "duration_s": round(session.duration_s, 1),
+                    })
                 try:
                     result = await asyncio.to_thread(stt.transcribe_final, audio, session.language)
                     corrected = await asyncio.to_thread(
                         corrector.correct, result["text"], result["language"]
                     )
-                    await websocket.send_json({
-                        "type": "final",
-                        "raw_transcript": result["text"],
-                        "transcript": corrected.text,
-                        "language": result["language"],
-                        "duration": result["duration"],
-                        "corrections": [c.to_dict() for c in corrected.corrections],
-                        "needs_review_count": len(corrected.needs_review),
-                        "words": result["words"],
-                    })
+                    async with send_lock:
+                        await websocket.send_json({
+                            "type": "final",
+                            "raw_transcript": result["text"],
+                            "transcript": corrected.text,
+                            "language": result["language"],
+                            "duration": result["duration"],
+                            "corrections": [c.to_dict() for c in corrected.corrections],
+                            "needs_review_count": len(corrected.needs_review),
+                            "words": result["words"],
+                        })
                 except Exception as exc:
                     log.exception("final pass failed for session %s", session.id)
-                    await websocket.send_json({"type": "error", "message": str(exc)})
+                    async with send_lock:
+                        await websocket.send_json({"type": "error", "message": str(exc)})
                 break
 
     except WebSocketDisconnect:
@@ -249,6 +278,9 @@ async def dictate(websocket: WebSocket) -> None:
     except Exception:
         log.exception("dictation session %s failed", session.id)
     finally:
+        session.close()
+        for task in list(draft_tasks):
+            task.cancel()
         # Audio is held only as long as the pipeline needs it.
         session.release()
         log.info("dictation session %s closed", session.id)
