@@ -27,9 +27,44 @@ import logging
 import re
 
 import config
+from llm_provider import LLMUnavailable, get_provider
+from llm_provider import health as provider_health
 from vocab.phonetics import normalize_for_match, phonetic_key
 
 log = logging.getLogger(__name__)
+
+_STRING = {"type": "string"}
+
+# Passed to the backend for constrained decoding where supported. On llama.cpp
+# this compiles to a GBNF grammar and the shape becomes unreachable to violate;
+# on Ollama it is advisory and _coerce still does the work.
+NOTE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "subjective": _STRING,
+        "objective": _STRING,
+        "assessment": _STRING,
+        "plan": _STRING,
+        "medications": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "drug": _STRING,
+                    "strength": _STRING,
+                    "form": _STRING,
+                    "route": _STRING,
+                    "frequency": _STRING,
+                    "duration": _STRING,
+                    "instructions": _STRING,
+                },
+                "required": ["drug", "strength", "form", "route", "frequency", "duration", "instructions"],
+            },
+        },
+        "not_captured": {"type": "array", "items": _STRING},
+    },
+    "required": ["subjective", "objective", "assessment", "plan", "medications", "not_captured"],
+}
 
 try:
     from rapidfuzz import fuzz
@@ -87,8 +122,8 @@ _LANGUAGE_CLAUSE = {
 }
 
 
-class NoteBuilderUnavailable(RuntimeError):
-    """Raised when the LLM backend cannot be reached."""
+# Kept as the name main.py catches; the provider layer raises the same class.
+NoteBuilderUnavailable = LLMUnavailable
 
 
 def _language_clause() -> str:
@@ -195,72 +230,28 @@ def build_note(transcript: str, language: str = "en") -> dict:
             "model": None, "verified": True,
         }
 
-    if not config.LLM_ENABLED:
-        raise NoteBuilderUnavailable("LLM_ENABLED is false")
-
-    try:
-        import ollama
-    except ImportError as exc:
-        raise NoteBuilderUnavailable("the `ollama` package is not installed") from exc
-
-    client = ollama.Client(host=config.LLM_HOST, timeout=config.LLM_TIMEOUT_S)
+    provider = get_provider()
     system = f"{_SYSTEM_PROMPT}\n\n{_language_clause()}"
     user = f"Dictated transcript (language: {language}):\n\n{transcript}"
 
-    try:
-        response = client.chat(
-            model=config.LLM_MODEL,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            # Greedy. A clinical note is a transcription task, not a creative
-            # one; sampling here buys variation nobody wants.
-            options={
-                "temperature": config.LLM_TEMPERATURE,
-                "num_predict": config.LLM_NUM_PREDICT,
-            },
-            format="json",
-        )
-    except Exception as exc:
-        raise NoteBuilderUnavailable(
-            f"could not reach Ollama at {config.LLM_HOST} (model {config.LLM_MODEL}): {exc}"
-        ) from exc
+    # Greedy decoding is set in config: a clinical note is a transcription
+    # task, not a creative one, and sampling here buys variation nobody wants.
+    raw = provider.complete(system, user, schema=NOTE_SCHEMA)
 
-    raw = response["message"]["content"]
     try:
         note = _coerce(_extract_json(raw))
     except (ValueError, json.JSONDecodeError) as exc:
-        log.error("unparseable note from %s: %s", config.LLM_MODEL, exc)
+        log.error("unparseable note from %s: %s", provider.name, exc)
         raise NoteBuilderUnavailable(f"model returned unparseable output: {exc}") from exc
 
     unsupported = _verify(note, transcript)
     note["unsupported_medications"] = unsupported
     note["verified"] = not unsupported
-    note["model"] = config.LLM_MODEL
+    note["model"] = provider.info().get("model")
+    note["backend"] = provider.name
     return note
 
 
 def health() -> dict:
-    """Whether the note builder can actually run, without generating a note."""
-    if not config.LLM_ENABLED:
-        return {"available": False, "reason": "LLM_ENABLED is false"}
-    try:
-        import ollama
-    except ImportError:
-        return {"available": False, "reason": "the `ollama` package is not installed"}
-
-    try:
-        client = ollama.Client(host=config.LLM_HOST, timeout=5.0)
-        models = [m.get("model") or m.get("name") for m in client.list().get("models", [])]
-    except Exception as exc:
-        return {"available": False, "reason": f"cannot reach Ollama at {config.LLM_HOST}: {exc}"}
-
-    wanted = config.LLM_MODEL
-    present = any(m and m.split(":")[0] == wanted.split(":")[0] for m in models)
-    return {
-        "available": present,
-        "model": wanted,
-        "installed_models": models,
-        "reason": None if present else f"model {wanted} is not pulled (run: ollama pull {wanted})",
-    }
+    """Whether the note builder can run, without loading any model."""
+    return provider_health()

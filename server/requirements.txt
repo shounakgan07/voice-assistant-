@@ -15,7 +15,23 @@ numpy>=1.24
 # it: "met foreman" -> Metformin scores 93.7 here versus 84.2 on difflib.
 rapidfuzz>=3.0
 
-# LLM client for SOAP structuring. Requires Ollama installed separately, with
-# a 7B-class instruct model pulled — 3B is not adequate for clinical section
-# assignment. See README.
+# LLM backends for SOAP structuring. Either one satisfies the note builder;
+# llm_provider.py picks whichever is usable.
+#
+# llama.cpp is preferred: no daemon to install, and GBNF grammars constrain
+# decoding so the model cannot emit output that breaks the note schema.
+#
+# On Windows/Python 3.12 there is no PyPI wheel and a plain `pip install`
+# tries to compile. Install from the project's prebuilt CPU index instead:
+#
+#   pip install llama-cpp-python \
+#       --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+#
+# It is left unpinned here because that index, not PyPI, is the working source.
+llama-cpp-python>=0.3
+
+# Fetches the GGUF on first use.
+huggingface-hub>=0.24
+
+# Alternative backend. Requires Ollama installed separately and a model pulled.
 ollama>=0.3.3

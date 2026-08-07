@@ -158,11 +158,44 @@ MAX_PROMPT_TERMS = _env_int("MAX_PROMPT_TERMS", 60)
 # --------------------------------------------------------------------------
 
 LLM_ENABLED = _env_bool("LLM_ENABLED", True)
-LLM_MODEL = _env("LLM_MODEL", "qwen2.5:7b-instruct")
-LLM_HOST = _env("LLM_HOST", "http://127.0.0.1:11434")
 LLM_TEMPERATURE = _env_float("LLM_TEMPERATURE", 0.0)
 LLM_NUM_PREDICT = _env_int("LLM_NUM_PREDICT", 1024)
 LLM_TIMEOUT_S = _env_float("LLM_TIMEOUT_S", 180.0)
+
+# auto | llamacpp | ollama
+#
+# `auto` prefers llama.cpp. It needs no separate daemon, and it supports GBNF
+# grammars, which constrain decoding so the model *cannot* emit output that
+# violates the note schema. Ollama's format="json" only asks for valid JSON and
+# leaves shape to chance. Structural validity is worth having enforced when the
+# alternative failure is a half-parsed clinical note.
+LLM_BACKEND = _env("LLM_BACKEND", "auto").lower()
+
+# -- Ollama ---------------------------------------------------------------
+OLLAMA_MODEL = _env("OLLAMA_MODEL", _env("LLM_MODEL", "qwen2.5:7b-instruct"))
+LLM_HOST = _env("LLM_HOST", "http://127.0.0.1:11434")
+
+# -- llama.cpp ------------------------------------------------------------
+# Pulled from HuggingFace on first use and cached. Point LLAMACPP_MODEL_PATH at
+# a local .gguf to skip the download entirely.
+LLAMACPP_REPO = _env("LLAMACPP_REPO", "Qwen/Qwen2.5-7B-Instruct-GGUF")
+LLAMACPP_FILE = _env("LLAMACPP_FILE", "qwen2.5-7b-instruct-q4_k_m*.gguf")
+LLAMACPP_MODEL_PATH = _env("LLAMACPP_MODEL_PATH", "")
+LLAMACPP_N_CTX = _env_int("LLAMACPP_N_CTX", 4096)
+LLAMACPP_THREADS = _env_int("LLAMACPP_THREADS", 0)  # 0 => llama.cpp decides
+
+# Layers to offload to GPU. 0 keeps the LLM entirely on CPU, which is the right
+# default here: on a 4 GB card Whisper already holds ~2.5 GB during dictation,
+# and the LLM only runs afterwards, where slow is acceptable and out-of-memory
+# is not. Raise it if Whisper is on CPU or the card is larger.
+LLAMACPP_N_GPU_LAYERS = _env_int("LLAMACPP_N_GPU_LAYERS", 0)
+
+
+def llm_model_name() -> str:
+    """Human-readable identifier for whichever backend is in use."""
+    if LLM_BACKEND == "ollama":
+        return OLLAMA_MODEL
+    return LLAMACPP_MODEL_PATH or f"{LLAMACPP_REPO}/{LLAMACPP_FILE}"
 
 
 # --------------------------------------------------------------------------
