@@ -1,0 +1,534 @@
+# Drug names — generic (INN) plus brands common in Indian practice.
+# One term per line. Lines starting with # are comments; blank lines ignored.
+# Section headers are comments only; the loader flattens everything.
+#
+# This is a working seed list, not a formulary. Extend it freely — the loader
+# rebuilds the phonetic index on startup, so adding a line is the entire
+# process for teaching the system a new drug.
+
+# --- Analgesics / antipyretics / NSAIDs ---
+Paracetamol
+Acetaminophen
+Ibuprofen
+Diclofenac
+Aceclofenac
+Naproxen
+Nimesulide
+Mefenamic acid
+Ketorolac
+Etoricoxib
+Indomethacin
+Piroxicam
+Tramadol
+Aspirin
+Serratiopeptidase
+
+# --- Antibiotics ---
+Amoxicillin
+Clavulanate
+Amoxicillin-Clavulanate
+Ampicillin
+Cloxacillin
+Penicillin
+Benzathine penicillin
+Azithromycin
+Clarithromycin
+Erythromycin
+Roxithromycin
+Cefixime
+Cefuroxime
+Ceftriaxone
+Cefotaxime
+Cefpodoxime
+Cephalexin
+Cefadroxil
+Ceftazidime
+Cefepime
+Ciprofloxacin
+Levofloxacin
+Ofloxacin
+Norfloxacin
+Moxifloxacin
+Doxycycline
+Minocycline
+Tetracycline
+Metronidazole
+Ornidazole
+Tinidazole
+Secnidazole
+Clindamycin
+Linezolid
+Vancomycin
+Teicoplanin
+Meropenem
+Imipenem
+Ertapenem
+Faropenem
+Piperacillin
+Tazobactam
+Gentamicin
+Amikacin
+Tobramycin
+Nitrofurantoin
+Fosfomycin
+Trimethoprim
+Sulfamethoxazole
+Cotrimoxazole
+Chloramphenicol
+Rifampicin
+Isoniazid
+Pyrazinamide
+Ethambutol
+Streptomycin
+Bedaquiline
+Dapsone
+
+# --- Gastrointestinal ---
+Pantoprazole
+Omeprazole
+Esomeprazole
+Rabeprazole
+Lansoprazole
+Ranitidine
+Famotidine
+Domperidone
+Ondansetron
+Metoclopramide
+Sucralfate
+Dicyclomine
+Drotaverine
+Mebeverine
+Loperamide
+Racecadotril
+Lactulose
+Bisacodyl
+Ispaghula
+Polyethylene glycol
+Mesalamine
+Sulfasalazine
+Ursodeoxycholic acid
+Silymarin
+Rifaximin
+Simethicone
+Antacid
+
+# --- Antidiabetics ---
+Metformin
+Glimepiride
+Gliclazide
+Glipizide
+Glibenclamide
+Sitagliptin
+Vildagliptin
+Linagliptin
+Saxagliptin
+Teneligliptin
+Dapagliflozin
+Empagliflozin
+Canagliflozin
+Pioglitazone
+Voglibose
+Acarbose
+Repaglinide
+Insulin
+Insulin glargine
+Insulin aspart
+Insulin lispro
+Human mixtard
+Liraglutide
+Semaglutide
+Dulaglutide
+
+# --- Cardiovascular ---
+Amlodipine
+Nifedipine
+Cilnidipine
+Telmisartan
+Losartan
+Olmesartan
+Valsartan
+Irbesartan
+Ramipril
+Enalapril
+Lisinopril
+Perindopril
+Atenolol
+Metoprolol
+Bisoprolol
+Carvedilol
+Propranolol
+Nebivolol
+Hydrochlorothiazide
+Chlorthalidone
+Indapamide
+Furosemide
+Torsemide
+Spironolactone
+Eplerenone
+Clopidogrel
+Ticagrelor
+Prasugrel
+Atorvastatin
+Rosuvastatin
+Simvastatin
+Pravastatin
+Ezetimibe
+Fenofibrate
+Digoxin
+Ivabradine
+Nitroglycerin
+Isosorbide dinitrate
+Isosorbide mononitrate
+Ranolazine
+Trimetazidine
+Warfarin
+Acenocoumarol
+Apixaban
+Rivaroxaban
+Dabigatran
+Edoxaban
+Heparin
+Enoxaparin
+Sacubitril
+
+# --- Respiratory ---
+Salbutamol
+Albuterol
+Levosalbutamol
+Terbutaline
+Ipratropium
+Tiotropium
+Glycopyrronium
+Formoterol
+Salmeterol
+Indacaterol
+Budesonide
+Fluticasone
+Beclomethasone
+Ciclesonide
+Montelukast
+Theophylline
+Doxofylline
+Acebrophylline
+Ambroxol
+Bromhexine
+Acetylcysteine
+Dextromethorphan
+Guaifenesin
+Levodropropizine
+
+# --- Antihistamines ---
+Cetirizine
+Levocetirizine
+Loratadine
+Desloratadine
+Fexofenadine
+Bilastine
+Ebastine
+Rupatadine
+Chlorpheniramine
+Pheniramine
+Hydroxyzine
+Promethazine
+
+# --- Corticosteroids ---
+Prednisolone
+Methylprednisolone
+Dexamethasone
+Hydrocortisone
+Betamethasone
+Deflazacort
+Triamcinolone
+Fludrocortisone
+
+# --- Neurology / psychiatry ---
+Amitriptyline
+Nortriptyline
+Imipramine
+Sertraline
+Fluoxetine
+Escitalopram
+Citalopram
+Paroxetine
+Fluvoxamine
+Venlafaxine
+Desvenlafaxine
+Duloxetine
+Mirtazapine
+Bupropion
+Vortioxetine
+Alprazolam
+Clonazepam
+Lorazepam
+Diazepam
+Etizolam
+Zolpidem
+Olanzapine
+Risperidone
+Quetiapine
+Haloperidol
+Aripiprazole
+Amisulpride
+Clozapine
+Lithium
+Levetiracetam
+Phenytoin
+Sodium valproate
+Divalproex
+Carbamazepine
+Oxcarbazepine
+Lamotrigine
+Topiramate
+Phenobarbitone
+Gabapentin
+Pregabalin
+Donepezil
+Memantine
+Rivastigmine
+Levodopa
+Carbidopa
+Pramipexole
+Ropinirole
+Trihexyphenidyl
+Sumatriptan
+Rizatriptan
+Naratriptan
+Flunarizine
+Betahistine
+Baclofen
+Tizanidine
+Thiocolchicoside
+Methylcobalamin
+
+# --- Vitamins / minerals / supplements ---
+Ferrous sulphate
+Ferrous ascorbate
+Ferrous fumarate
+Iron sucrose
+Folic acid
+Cyanocobalamin
+Cholecalciferol
+Ergocalciferol
+Calcitriol
+Calcium carbonate
+Calcium citrate
+Thiamine
+Pyridoxine
+Riboflavin
+Niacinamide
+Ascorbic acid
+Zinc sulphate
+Magnesium
+Potassium chloride
+Alpha lipoic acid
+Omega 3
+Multivitamin
+
+# --- Thyroid / endocrine ---
+Levothyroxine
+Thyroxine
+Liothyronine
+Carbimazole
+Methimazole
+Propylthiouracil
+Cabergoline
+Bromocriptine
+Testosterone
+Estradiol
+Progesterone
+Medroxyprogesterone
+Norethisterone
+Clomiphene
+Letrozole
+Alendronate
+Zoledronic acid
+Teriparatide
+Denosumab
+
+# --- Urology / nephrology ---
+Tamsulosin
+Alfuzosin
+Silodosin
+Finasteride
+Dutasteride
+Sildenafil
+Tadalafil
+Solifenacin
+Oxybutynin
+Mirabegron
+Potassium citrate
+Sevelamer
+Cinacalcet
+
+# --- Antifungals / antivirals / antiparasitics ---
+Fluconazole
+Itraconazole
+Ketoconazole
+Voriconazole
+Terbinafine
+Griseofulvin
+Clotrimazole
+Nystatin
+Amphotericin B
+Acyclovir
+Valacyclovir
+Famciclovir
+Oseltamivir
+Ribavirin
+Tenofovir
+Lamivudine
+Zidovudine
+Efavirenz
+Dolutegravir
+Sofosbuvir
+Albendazole
+Mebendazole
+Ivermectin
+Praziquantel
+Diethylcarbamazine
+Chloroquine
+Hydroxychloroquine
+Artemether
+Lumefantrine
+Artesunate
+Primaquine
+
+# --- Rheumatology / immunology / oncology ---
+Methotrexate
+Leflunomide
+Azathioprine
+Mycophenolate
+Cyclosporine
+Tacrolimus
+Allopurinol
+Febuxostat
+Colchicine
+Adalimumab
+Etanercept
+Infliximab
+Rituximab
+Tocilizumab
+Cyclophosphamide
+Cisplatin
+Carboplatin
+Paclitaxel
+Docetaxel
+Doxorubicin
+Imatinib
+Tamoxifen
+Anastrozole
+
+# --- Haematology / miscellaneous ---
+Tranexamic acid
+Ethamsylate
+Vitamin K
+Phytomenadione
+Adrenaline
+Atropine
+Noradrenaline
+Dopamine
+Dobutamine
+Naloxone
+Flumazenil
+Activated charcoal
+Normal saline
+Ringer lactate
+Dextrose
+Lignocaine
+Bupivacaine
+Propofol
+Ketamine
+Midazolam
+Fentanyl
+Morphine
+Pethidine
+Buprenorphine
+Succinylcholine
+Vecuronium
+Rocuronium
+Neostigmine
+
+# --- Brands commonly dictated by name in India ---
+Crocin
+Dolo
+Calpol
+Combiflam
+Meftal
+Zerodol
+Voveran
+Ultracet
+Augmentin
+Clavam
+Moxikind
+Azithral
+Azee
+Monocef
+Taxim
+Zifi
+Cefspan
+Ciplox
+Cifran
+Norflox
+Flagyl
+Metrogyl
+Pan
+Pantop
+Pantocid
+Omez
+Razo
+Rantac
+Aciloc
+Nexpro
+Perinorm
+Emeset
+Zofer
+Cyclopam
+Meftal Spas
+Glycomet
+Amaryl
+Januvia
+Galvus
+Jardiance
+Telma
+Amlong
+Stamlo
+Losar
+Ecosprin
+Clopilet
+Storvas
+Rosuvas
+Atorva
+Lipvas
+Deriphyllin
+Asthalin
+Duolin
+Foracort
+Seroflo
+Budecort
+Montair
+Allegra
+Cetzine
+Avil
+Okacet
+Wysolone
+Omnacortil
+Shelcal
+Calcimax
+Neurobion
+Becosules
+Zincovit
+Limcee
+Eltroxin
+Thyronorm
+Sinarest
+Cheston
+Ascoril
+Grilinctus
+Betadine
+Soframycin
+Neosporin
+Candid
+Clop G
+Dermi
+Lulifin
+Zole

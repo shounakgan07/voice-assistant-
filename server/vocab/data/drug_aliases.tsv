@@ -1,0 +1,158 @@
+# variant<TAB>canonical
+#
+# Rewrite rules for drug names. A match here replaces the spoken form with the
+# canonical form in the transcript.
+#
+# Two kinds of entry live here:
+#   1. Devanagari renderings. When Whisper transcribes Hindi/Marathi speech it
+#      writes drug names in Devanagari, but a prescription is written in Latin
+#      script. This mapping is unambiguous and always desirable.
+#   2. Spelling variants and orthographic splits that phonetic matching alone
+#      resolves poorly.
+#
+# Plain mishearings ("panto puzzle", "met foreman") are deliberately NOT listed
+# — the Double Metaphone matcher in corrector.py catches those generatively.
+# Only add an entry here when phonetics demonstrably fails.
+#
+# Symptom and finding words are NOT in this file. Those live in
+# clinical_terms.txt and are recognition-only: they help Whisper hear the word
+# but are never rewritten, because translating a doctor's Hindi symptom
+# description inside the transcript would misrepresent what was said. The
+# note builder handles that translation at the note layer instead.
+
+# --- Devanagari: analgesics ---
+पैरासिटामोल	Paracetamol
+पेरासिटामोल	Paracetamol
+पॅरासिटामॉल	Paracetamol
+आइबुप्रोफेन	Ibuprofen
+आयबुप्रोफेन	Ibuprofen
+डाइक्लोफेनाक	Diclofenac
+डायक्लोफेनाक	Diclofenac
+एसिक्लोफेनाक	Aceclofenac
+निमेसुलाइड	Nimesulide
+ट्रामाडोल	Tramadol
+एस्पिरिन	Aspirin
+
+# --- Devanagari: antibiotics ---
+अमॉक्सिसिलिन	Amoxicillin
+एमोक्सिसिलिन	Amoxicillin
+अमोक्सिसिलिन	Amoxicillin
+अ‍ॅमॉक्सिसिलिन	Amoxicillin
+एजिथ्रोमाइसिन	Azithromycin
+अजिथ्रोमाइसिन	Azithromycin
+अ‍ॅझिथ्रोमायसिन	Azithromycin
+सेफिक्सिम	Cefixime
+सेफ्ट्रिआक्सोन	Ceftriaxone
+सिप्रोफ्लोक्सासिन	Ciprofloxacin
+लेवोफ्लोक्सासिन	Levofloxacin
+ऑफ्लोक्सासिन	Ofloxacin
+डॉक्सीसाइक्लिन	Doxycycline
+मेट्रोनिडाजोल	Metronidazole
+मेट्रोनिडाझोल	Metronidazole
+ऑर्निडाजोल	Ornidazole
+क्लिंडामाइसिन	Clindamycin
+जेंटामाइसिन	Gentamicin
+रिफाम्पिसिन	Rifampicin
+आइसोनियाजिड	Isoniazid
+
+# --- Devanagari: gastrointestinal ---
+पैंटोप्राजोल	Pantoprazole
+पॅन्टोप्राझोल	Pantoprazole
+पैन्टोप्राजोल	Pantoprazole
+ओमेप्राजोल	Omeprazole
+ओमेप्राझोल	Omeprazole
+रैबेप्राजोल	Rabeprazole
+रेनिटिडाइन	Ranitidine
+रॅनिटिडीन	Ranitidine
+डोम्पेरिडोन	Domperidone
+ओंडांसेट्रोन	Ondansetron
+ऑनडॅनसेट्रॉन	Ondansetron
+सुक्रालफेट	Sucralfate
+
+# --- Devanagari: metabolic / cardiovascular ---
+मेटफॉर्मिन	Metformin
+मेटफार्मिन	Metformin
+ग्लिमेपिराइड	Glimepiride
+ग्लिक्लाजाइड	Gliclazide
+सिटाग्लिप्टिन	Sitagliptin
+इंसुलिन	Insulin
+एम्लोडिपिन	Amlodipine
+अ‍ॅम्लोडिपिन	Amlodipine
+टेल्मिसार्टन	Telmisartan
+लोसार्टन	Losartan
+रामिप्रिल	Ramipril
+एटेनोलोल	Atenolol
+मेटोप्रोलोल	Metoprolol
+एटोरवास्टेटिन	Atorvastatin
+अ‍ॅटोरव्हास्टॅटिन	Atorvastatin
+रोसुवास्टेटिन	Rosuvastatin
+क्लोपिडोग्रेल	Clopidogrel
+फ्युरोसेमाइड	Furosemide
+
+# --- Devanagari: respiratory / antihistamine ---
+सालबुटामोल	Salbutamol
+साल्बुटामोल	Salbutamol
+लेवोसालबुटामोल	Levosalbutamol
+बुडेसोनाइड	Budesonide
+मोंटेलुकास्ट	Montelukast
+मॉन्टेलुकास्ट	Montelukast
+सेट्रिजिन	Cetirizine
+सिटिरिझिन	Cetirizine
+लेवोसेट्रिजिन	Levocetirizine
+फेक्सोफेनाडाइन	Fexofenadine
+क्लोरफेनिरामाइन	Chlorpheniramine
+
+# --- Devanagari: steroids / neuro / other ---
+प्रेडनिसोलोन	Prednisolone
+डेक्सामेथासोन	Dexamethasone
+हाइड्रोकोर्टिसोन	Hydrocortisone
+गैबापेंटिन	Gabapentin
+प्रीगाबालिन	Pregabalin
+एमिट्रिप्टिलाइन	Amitriptyline
+लेवेटिरासेटाम	Levetiracetam
+क्लोनाजेपाम	Clonazepam
+अल्प्राजोलम	Alprazolam
+लेवोथायरोक्सिन	Levothyroxine
+थायरोक्सिन	Thyroxine
+फ्लुकोनाजोल	Fluconazole
+एसाइक्लोविर	Acyclovir
+एल्बेंडाजोल	Albendazole
+आइवरमेक्टिन	Ivermectin
+कैल्शियम	Calcium carbonate
+कॅल्शियम	Calcium carbonate
+फोलिक एसिड	Folic acid
+मिथाइलकोबालामिन	Methylcobalamin
+
+# --- Latin-script spelling variants ---
+paracetemol	Paracetamol
+paracitamol	Paracetamol
+amoxycillin	Amoxicillin
+amoxicilline	Amoxicillin
+co-amoxiclav	Amoxicillin-Clavulanate
+coamoxiclav	Amoxicillin-Clavulanate
+augmentin duo	Augmentin
+azithromicin	Azithromycin
+azythromycin	Azithromycin
+ceftriaxon	Ceftriaxone
+cefixim	Cefixime
+ciprofloxacine	Ciprofloxacin
+levofloxacine	Levofloxacin
+metronidazol	Metronidazole
+pantaprazole	Pantoprazole
+pantoprazol	Pantoprazole
+omeprazol	Omeprazole
+metphormin	Metformin
+metaformin	Metformin
+atorvastatine	Atorvastatin
+rosuvastatine	Rosuvastatin
+amlodipin	Amlodipine
+telmisartin	Telmisartan
+levocetrizine	Levocetirizine
+cetrizine	Cetirizine
+salbutmol	Salbutamol
+montelukas	Montelukast
+predinisolone	Prednisolone
+prednisolon	Prednisolone
+frusemide	Furosemide
+thyroxin	Thyroxine
+ecosprin av	Ecosprin

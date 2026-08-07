@@ -57,3 +57,5 @@ __pycache__/
 
 # OS
 Thumbs.db
+# Local env overrides (may contain deployment paths)
+server/.env

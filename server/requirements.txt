@@ -1,5 +1,21 @@
 fastapi==0.115.0
 uvicorn[standard]==0.32.0
 python-multipart==0.0.12
-faster-whisper==1.0.3
-ollama==0.3.3
+
+# Speech-to-text. 1.0.3 is the floor for the `hotwords` parameter; stt.py
+# probes for it at runtime and degrades to initial_prompt alone if absent.
+faster-whisper>=1.0.3
+
+# Raw PCM arrives from the browser over the WebSocket and is handed to
+# faster-whisper as a float32 array, skipping a file round-trip.
+numpy>=1.24
+
+# Phonetic/fuzzy matching in corrector.py. Optional in the sense that the
+# module falls back to stdlib difflib, but accuracy is measurably better with
+# it: "met foreman" -> Metformin scores 93.7 here versus 84.2 on difflib.
+rapidfuzz>=3.0
+
+# LLM client for SOAP structuring. Requires Ollama installed separately, with
+# a 7B-class instruct model pulled — 3B is not adequate for clinical section
+# assignment. See README.
+ollama>=0.3.3

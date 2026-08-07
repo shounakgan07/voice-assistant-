@@ -1,0 +1,335 @@
+# Recognition-only vocabulary.
+#
+# These terms feed Whisper's initial_prompt and hotwords so the model is primed
+# to hear them. They are NEVER used to rewrite the transcript.
+#
+# The distinction matters for the Hindi/Marathi entries at the bottom. Priming
+# Whisper to hear "बुखार" correctly is good. Rewriting it to "fever" inside the
+# transcript is not — the transcript must record what the doctor actually said.
+# Translation happens one layer up, in the note builder, where it is visible and
+# reviewable rather than silently applied.
+#
+# One term per line; # comments and blank lines ignored.
+
+# --- Presenting symptoms ---
+fever
+pyrexia
+chills
+rigors
+cough
+dry cough
+productive cough
+expectoration
+haemoptysis
+sore throat
+runny nose
+nasal congestion
+sneezing
+breathlessness
+dyspnoea
+wheezing
+chest pain
+palpitations
+headache
+giddiness
+vertigo
+dizziness
+syncope
+nausea
+vomiting
+loose stools
+diarrhoea
+constipation
+abdominal pain
+bloating
+acidity
+heartburn
+loss of appetite
+weight loss
+weight gain
+fatigue
+generalised weakness
+malaise
+body ache
+myalgia
+arthralgia
+joint pain
+joint swelling
+back pain
+burning micturition
+increased frequency
+haematuria
+oliguria
+polyuria
+polydipsia
+itching
+rash
+skin lesion
+swelling
+pedal oedema
+numbness
+tingling
+paraesthesia
+blurred vision
+photophobia
+insomnia
+night sweats
+
+# --- Examination findings ---
+afebrile
+febrile
+pallor
+icterus
+cyanosis
+clubbing
+lymphadenopathy
+dehydration
+oedema
+tenderness
+guarding
+rigidity
+rebound tenderness
+hepatomegaly
+splenomegaly
+organomegaly
+distension
+auscultation
+palpation
+percussion
+inspection
+crepitations
+crackles
+rhonchi
+wheeze
+bronchial breathing
+air entry
+vesicular breath sounds
+reduced air entry
+murmur
+gallop
+systolic murmur
+diastolic murmur
+apex beat
+jugular venous pressure
+bowel sounds
+throat congested
+tonsillar enlargement
+conscious oriented
+alert
+drowsy
+disoriented
+Glasgow Coma Scale
+pupils reactive
+plantar reflex
+deep tendon reflexes
+power grade
+gait normal
+no focal deficit
+soft non tender
+chest clear
+bilateral air entry equal
+
+# --- Vitals and measures ---
+blood pressure
+pulse rate
+heart rate
+respiratory rate
+temperature
+oxygen saturation
+saturation
+random blood sugar
+fasting blood sugar
+postprandial
+beats per minute
+millimetres of mercury
+degrees Fahrenheit
+degrees Celsius
+per minute
+on room air
+
+# --- Conditions and diagnoses ---
+acute pharyngitis
+tonsillitis
+laryngitis
+sinusitis
+otitis media
+upper respiratory tract infection
+lower respiratory tract infection
+bronchitis
+bronchiolitis
+pneumonia
+asthma
+chronic obstructive pulmonary disease
+pulmonary tuberculosis
+gastritis
+gastroesophageal reflux disease
+peptic ulcer
+acute gastroenteritis
+irritable bowel syndrome
+hepatitis
+jaundice
+cholelithiasis
+appendicitis
+urinary tract infection
+renal calculus
+chronic kidney disease
+nephrotic syndrome
+diabetes mellitus
+type 2 diabetes mellitus
+diabetic neuropathy
+diabetic retinopathy
+hypertension
+ischaemic heart disease
+acute coronary syndrome
+myocardial infarction
+angina pectoris
+congestive cardiac failure
+atrial fibrillation
+dyslipidaemia
+hypothyroidism
+hyperthyroidism
+anaemia
+iron deficiency anaemia
+thrombocytopenia
+dengue fever
+malaria
+typhoid fever
+chikungunya
+leptospirosis
+scrub typhus
+viral fever
+migraine
+tension headache
+epilepsy
+cerebrovascular accident
+transient ischaemic attack
+Parkinson disease
+peripheral neuropathy
+osteoarthritis
+rheumatoid arthritis
+gout
+osteoporosis
+lumbar spondylosis
+cervical spondylosis
+sciatica
+allergic rhinitis
+urticaria
+atopic dermatitis
+tinea corporis
+scabies
+cellulitis
+anxiety disorder
+depressive disorder
+insomnia disorder
+
+# --- Plan and disposition ---
+advised
+prescribed
+continue same medication
+tapering dose
+review after
+follow up
+refer to
+referred for
+admit
+discharge
+investigations advised
+repeat after
+diet advice
+lifestyle modification
+salt restriction
+fluid restriction
+physiotherapy
+plenty of oral fluids
+avoid
+red flag symptoms
+return immediately if
+watch for
+counselled regarding
+consent taken
+allergic to
+no known drug allergy
+known case of
+complains of
+history of present illness
+past history
+family history
+personal history
+treatment history
+provisional diagnosis
+differential diagnosis
+final diagnosis
+
+# --- Hindi symptom and clinical vocabulary (recognition only) ---
+बुखार
+ताप
+खांसी
+खोकला
+सर्दी
+जुकाम
+गले में दर्द
+घसा दुखणे
+सिरदर्द
+डोकेदुखी
+दर्द
+वेदना
+पेट दर्द
+पोटदुखी
+उल्टी
+उलटी
+मतली
+दस्त
+जुलाब
+कब्ज
+बदहजमी
+अपचन
+कमजोरी
+अशक्तपणा
+थकान
+थकवा
+चक्कर
+सूजन
+सूज
+साँस फूलना
+श्वास घेण्यास त्रास
+छाती में दर्द
+छातीत दुखणे
+भूख न लगना
+भूक न लागणे
+नींद न आना
+झोप न लागणे
+खुजली
+खाज
+जलन
+पेशाब में जलन
+लघवीला जळजळ
+बेहोशी
+शुगर
+मधुमेह
+रक्तचाप
+बीपी
+दवा
+गोली
+औषध
+गोळी
+इंजेक्शन
+सुबह
+सकाळी
+शाम
+संध्याकाळी
+रात
+रात्री
+खाने से पहले
+जेवणापूर्वी
+खाने के बाद
+जेवणानंतर
+दिन में
+दिवसातून
+बार
+वेळा
+दिन
+दिवस
+हफ्ते
+आठवडा
+महीने
+महिना

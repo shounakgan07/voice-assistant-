@@ -1,0 +1,203 @@
+"""Central configuration, driven by environment variables.
+
+Every model/device choice lives here so the CPU-now / GPU-later switch is a
+matter of setting env vars, not editing code. See .env.example for the
+recommended values per deployment target.
+
+Hardware note: on a 4 GB card (e.g. RTX 3050 Laptop) Whisper and a 7B LLM do
+not fit in VRAM simultaneously. The intended split is Whisper on GPU (runs
+continuously during dictation, latency-critical) and the LLM on CPU (runs once
+when dictation stops, latency-tolerant). WHISPER_DEVICE and LLM_* are therefore
+configured independently.
+"""
+
+import os
+from pathlib import Path
+
+SERVER_DIR = Path(__file__).parent
+PROJECT_ROOT = SERVER_DIR.parent
+VOCAB_DATA_DIR = SERVER_DIR / "vocab" / "data"
+
+
+def _env(key: str, default: str) -> str:
+    value = os.getenv(key)
+    return value if value else default
+
+
+def _env_int(key: str, default: int) -> int:
+    try:
+        return int(_env(key, str(default)))
+    except ValueError:
+        return default
+
+
+def _env_float(key: str, default: float) -> float:
+    try:
+        return float(_env(key, str(default)))
+    except ValueError:
+        return default
+
+
+def _env_bool(key: str, default: bool) -> bool:
+    return _env(key, "1" if default else "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+# --------------------------------------------------------------------------
+# Audio
+# --------------------------------------------------------------------------
+
+# Whisper is trained on 16 kHz mono. The browser captures at the device rate
+# and downsamples in an AudioWorklet before sending, so this is the contract
+# for every PCM frame arriving over the WebSocket.
+SAMPLE_RATE = 16_000
+
+
+# --------------------------------------------------------------------------
+# Speech-to-text: the authoritative ("final") pass
+#
+# Runs once, over the complete recording, when the doctor stops dictating.
+# This is the only transcript allowed to reach the note builder.
+# --------------------------------------------------------------------------
+
+WHISPER_MODEL = _env("WHISPER_MODEL", "small")
+WHISPER_DEVICE = _env("WHISPER_DEVICE", "cpu")
+
+# int8 on CPU; int8_float16 on GPU because large-v3 in full float16 needs
+# ~4.7 GB and will not fit on a 4 GB card, whereas int8_float16 lands ~2.5 GB.
+_DEFAULT_COMPUTE = "int8_float16" if WHISPER_DEVICE == "cuda" else "int8"
+WHISPER_COMPUTE_TYPE = _env("WHISPER_COMPUTE_TYPE", _DEFAULT_COMPUTE)
+
+# Beam search costs latency and buys accuracy. For dictation that trade is
+# worth taking: the doctor is already waiting, and a mis-heard drug name is
+# far more expensive than a few extra seconds.
+FINAL_BEAM_SIZE = _env_int("FINAL_BEAM_SIZE", 5)
+
+
+# --------------------------------------------------------------------------
+# Speech-to-text: the live ("draft") pass
+#
+# Runs repeatedly over a rolling window while the doctor speaks. Its only job
+# is to prove the microphone is working and give a sense of progress. It is
+# rendered as provisional text and is discarded wholesale when the final pass
+# returns. Deliberately a smaller model with greedy decoding.
+# --------------------------------------------------------------------------
+
+DRAFT_ENABLED = _env_bool("DRAFT_ENABLED", True)
+DRAFT_MODEL = _env("WHISPER_DRAFT_MODEL", "base")
+DRAFT_DEVICE = _env("WHISPER_DRAFT_DEVICE", WHISPER_DEVICE)
+_DEFAULT_DRAFT_COMPUTE = "int8_float16" if DRAFT_DEVICE == "cuda" else "int8"
+DRAFT_COMPUTE_TYPE = _env("WHISPER_DRAFT_COMPUTE_TYPE", _DEFAULT_DRAFT_COMPUTE)
+DRAFT_BEAM_SIZE = 1
+
+# How often the rolling window is re-transcribed. On CPU a pass over a 15 s
+# window with `base` takes roughly 1.5-3 s, so asking for less than that just
+# queues work up; the session skips a tick rather than falling behind.
+DRAFT_INTERVAL_S = _env_float("DRAFT_INTERVAL_S", 1.0)
+
+# Hard ceiling on the rolling window handed to the draft model. Committed audio
+# is trimmed away at silence boundaries; this bounds the worst case where the
+# doctor talks continuously with no pause.
+DRAFT_WINDOW_S = _env_float("DRAFT_WINDOW_S", 20.0)
+
+# Ceiling on a single dictation. Guards against a stuck-open microphone
+# consuming unbounded memory.
+MAX_RECORDING_S = _env_float("MAX_RECORDING_S", 900.0)
+
+
+# --------------------------------------------------------------------------
+# Languages
+# --------------------------------------------------------------------------
+
+SUPPORTED_LANGUAGES = ("en", "hi", "mr")
+DEFAULT_LANGUAGE = _env("DEFAULT_LANGUAGE", "en")
+
+# Whisper re-detects language per window, which makes it flap mid-note on
+# code-switched speech ("bukhar hai, Tab Amoxicillin de do"). We detect once on
+# the opening seconds and then pin it for the rest of the session.
+PIN_LANGUAGE_AFTER_DETECT = _env_bool("PIN_LANGUAGE_AFTER_DETECT", True)
+LANGUAGE_DETECT_WINDOW_S = _env_float("LANGUAGE_DETECT_WINDOW_S", 8.0)
+
+# The SOAP note renders in this language regardless of what was dictated.
+# English is the near-universal convention for Indian clinical records, and it
+# is what lets one English term dictionary carry the accuracy work for all
+# three input languages. Set NOTE_LANGUAGE=same to mirror the spoken language.
+NOTE_LANGUAGE = _env("NOTE_LANGUAGE", "en")
+
+
+# --------------------------------------------------------------------------
+# Correction layer
+# --------------------------------------------------------------------------
+
+# rapidfuzz similarity (0-100) a candidate must clear before a spoken token is
+# rewritten to a dictionary term. Set high on purpose: a wrong "correction"
+# that silently swaps one real drug for another is worse than leaving the
+# doctor's original words alone for them to fix.
+CORRECTION_MIN_SCORE = _env_float("CORRECTION_MIN_SCORE", 82.0)
+
+# A correction at or above this score is applied quietly; below it, the term is
+# still corrected but flagged in the UI for the doctor to confirm.
+CORRECTION_CONFIDENT_SCORE = _env_float("CORRECTION_CONFIDENT_SCORE", 92.0)
+
+# Whisper word probability below which a word is highlighted as uncertain,
+# regardless of whether the corrector touched it.
+LOW_CONFIDENCE_THRESHOLD = _env_float("LOW_CONFIDENCE_THRESHOLD", 0.55)
+
+# Whisper's initial_prompt is capped at 224 tokens, so only the highest-value
+# terms fit. hotwords (faster-whisper >= 1.0.1) has no such cap but is ignored
+# by older builds; stt.py probes for it and degrades gracefully.
+MAX_PROMPT_TERMS = _env_int("MAX_PROMPT_TERMS", 60)
+
+
+# --------------------------------------------------------------------------
+# LLM (SOAP structuring)
+#
+# Qwen2.5 3B is not adequate here: section assignment plus cross-lingual
+# normalisation is past what it does reliably, and its failure mode is
+# inventing plausible clinical findings rather than refusing. 7B instruct is
+# the floor. It runs once per note on CPU, where 20-40 s is acceptable.
+# --------------------------------------------------------------------------
+
+LLM_ENABLED = _env_bool("LLM_ENABLED", True)
+LLM_MODEL = _env("LLM_MODEL", "qwen2.5:7b-instruct")
+LLM_HOST = _env("LLM_HOST", "http://127.0.0.1:11434")
+LLM_TEMPERATURE = _env_float("LLM_TEMPERATURE", 0.0)
+LLM_NUM_PREDICT = _env_int("LLM_NUM_PREDICT", 1024)
+LLM_TIMEOUT_S = _env_float("LLM_TIMEOUT_S", 180.0)
+
+
+# --------------------------------------------------------------------------
+# Server
+# --------------------------------------------------------------------------
+
+# Wide-open CORS was fine for a localhost prototype. Dictated clinical content
+# is not something to leave readable by any origin, so this is now an explicit
+# allowlist.
+CORS_ORIGINS = [
+    o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()
+]
+
+
+def summary() -> dict:
+    """Effective configuration, for /health and startup logging."""
+    return {
+        "stt_final": {
+            "model": WHISPER_MODEL,
+            "device": WHISPER_DEVICE,
+            "compute_type": WHISPER_COMPUTE_TYPE,
+            "beam_size": FINAL_BEAM_SIZE,
+        },
+        "stt_draft": {
+            "enabled": DRAFT_ENABLED,
+            "model": DRAFT_MODEL,
+            "device": DRAFT_DEVICE,
+            "compute_type": DRAFT_COMPUTE_TYPE,
+            "interval_s": DRAFT_INTERVAL_S,
+        },
+        "languages": {
+            "supported": list(SUPPORTED_LANGUAGES),
+            "default": DEFAULT_LANGUAGE,
+            "note_language": NOTE_LANGUAGE,
+            "pin_after_detect": PIN_LANGUAGE_AFTER_DETECT,
+        },
+        "llm": {"enabled": LLM_ENABLED, "model": LLM_MODEL, "host": LLM_HOST},
+    }
