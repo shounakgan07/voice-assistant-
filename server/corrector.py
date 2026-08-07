@@ -318,6 +318,40 @@ def _best_candidate(phrase: str) -> tuple[str | None, float]:
     return best, best_score
 
 
+_GLUED_FORM_RE = re.compile(
+    r"\b(tabs?|caps?|syps?|syrs?|injs?|susps?|tablets?|capsules?|syrups?)([a-z]{5,})\b",
+    re.IGNORECASE,
+)
+
+
+def _split_glued_forms(text: str) -> str:
+    """Separate a dosage form fused to the drug name that follows it.
+
+    Priming makes Whisper spell the drug correctly but it often drops the word
+    boundary, emitting "Tabamoxicillin" for "Tab Amoxicillin". Left joined, the
+    token keys to `tbmksln` instead of `amksln` and never reaches its entry.
+
+    The split is applied only when the remainder actually resolves to a drug.
+    A blind regex would turn "injection" into "Inj ection" and "capsules" into
+    "Cap sules", since those words genuinely begin with a form abbreviation.
+    """
+    def maybe_split(match: re.Match) -> str:
+        form, tail = match.group(1), match.group(2)
+        candidate, score = _best_candidate(tail)
+        # Splitting at the correction floor rather than the confident bar: the
+        # tail is often misheard as well as glued, so it scores lower than a
+        # clean name ("Tabatorvestat in" -> "atorvestat", 88.1). Splitting is
+        # also the safer of the two errors -- a wrong split leaves both halves
+        # readable, and the span matcher rejoins them if they belong together
+        # ("atorvestat in" -> Atorvastatin, 96.7). The margin against real
+        # words is wide: "ection" from "injection" scores 70.9, "ception" 42.1.
+        if candidate and score >= config.CORRECTION_MIN_SCORE:
+            return f"{form} {tail}"
+        return match.group(0)
+
+    return _GLUED_FORM_RE.sub(maybe_split, text)
+
+
 def _has_novel_content(phrase: str) -> bool:
     """True if the phrase contains a word that could plausibly be a drug name.
 
@@ -366,6 +400,15 @@ def _correct_drugs(text: str, corrections: list[Correction]) -> str:
             if any(c.isdigit() for c in phrase):
                 continue
 
+            # A span must not start on a dosage form, route or frequency.
+            # Those are separate prescription fields, and letting a span
+            # absorb one destroys it: "Cap Gabapentin" scores high against
+            # "Gabapentin" alone, and the substitution silently drops the
+            # capsule. Same failure as the digit guard above.
+            first_word = re.match(r"[^\W\d_]+", phrase.strip())
+            if first_word and first_word.group(0).lower() in vocab.abbreviations:
+                continue
+
             lowered = phrase.lower()
             if lowered in _NEVER_CORRECT or normalize_for_match(phrase) in recognition_only:
                 continue
@@ -376,16 +419,22 @@ def _correct_drugs(text: str, corrections: list[Correction]) -> str:
 
             candidate, score = _best_candidate(phrase)
             if candidate and score >= config.CORRECTION_MIN_SCORE:
-                if normalize_for_match(candidate) == normalize_for_match(phrase):
-                    break  # already correct, nothing to record
+                already_right = normalize_for_match(candidate) == normalize_for_match(phrase)
+                if already_right and candidate == phrase:
+                    break
                 start = sum(len(p) for p in out)
                 out.append(candidate)
-                corrections.append(Correction(
-                    original=phrase, corrected=candidate, start=start,
-                    end=start + len(candidate), score=round(score, 1),
-                    kind="alias" if score == 100.0 else "phonetic",
-                    confident=score >= config.CORRECTION_CONFIDENT_SCORE,
-                ))
+                # Casing-only differences are normalised to the canonical form
+                # but not reported: "amoxicillin" -> "Amoxicillin" is not a
+                # change the doctor needs to review, and listing it would bury
+                # the substitutions that do matter.
+                if not already_right:
+                    corrections.append(Correction(
+                        original=phrase, corrected=candidate, start=start,
+                        end=start + len(candidate), score=round(score, 1),
+                        kind="alias" if score == 100.0 else "phonetic",
+                        confident=score >= config.CORRECTION_CONFIDENT_SCORE,
+                    ))
                 i = end
                 matched = True
                 break
@@ -447,7 +496,7 @@ def correct(text: str, language: str = "en") -> CorrectionResult:
         return CorrectionResult(text=text or "", corrections=[])
 
     corrections: list[Correction] = []
-    result = text
+    result = _split_glued_forms(text)
     result = _digitise_numbers(result, corrections)
     result = _correct_drugs(result, corrections)
     result = _normalise_abbreviations(result, corrections)

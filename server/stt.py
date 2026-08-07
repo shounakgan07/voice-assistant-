@@ -120,15 +120,24 @@ _draft = _ModelHandle("draft", config.DRAFT_MODEL, config.DRAFT_DEVICE, config.D
 def _priming() -> dict:
     """Vocabulary-priming kwargs for the final pass.
 
-    Priming is what stops "TDS" being transcribed as "tedious" and shifts the
-    decoder toward pharmaceutical spellings. It biases; it does not guarantee.
-    The corrector still runs afterwards.
+    Exactly one channel, never both. Whisper's text decoder has 448 positional
+    encodings, and `initial_prompt` plus `hotwords` together overflow it:
+
+        RuntimeError: No position encodings are defined for positions >= 448
+
+    That is a hard crash on every dictation, not a degradation. hotwords is the
+    one to keep where available -- faster-whisper bounds it internally, so the
+    full 806-term vocabulary passes without error, whereas initial_prompt is
+    truncated at 224 tokens and fits only a fraction of the list.
+
+    Priming biases the decoder; it does not guarantee anything. Measured on
+    `tiny`, "Tab Amoxicillin" goes from "Tap a moxicillin" unprimed to
+    "Tabamoxicillin" primed. The corrector still runs afterwards.
     """
     vocab = get_vocabulary()
-    kwargs: dict = {"initial_prompt": vocab.initial_prompt()}
     if SUPPORTS_HOTWORDS:
-        kwargs["hotwords"] = vocab.hotwords()
-    return kwargs
+        return {"hotwords": vocab.hotwords()}
+    return {"initial_prompt": vocab.initial_prompt()}
 
 
 def _normalise_language(language: str | None) -> str | None:

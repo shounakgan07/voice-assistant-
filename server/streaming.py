@@ -138,11 +138,16 @@ class DictationSession:
             common = _longest_common_prefix(self._previous, hypothesis)
             self._previous = hypothesis
 
-            # Only ever extend. If two passes agree on less than what is
-            # already committed, that is the model second-guessing settled
-            # text; retracting it would reintroduce exactly the flicker this
-            # policy exists to remove.
-            if len(common) > len(self._committed):
+            # Only ever extend, and only along the text already committed.
+            #
+            # Both halves of that condition are load-bearing. Checking length
+            # alone is not enough: two passes can agree on a *longer* prefix
+            # that contradicts settled words, so "patient has fever" (3 words,
+            # committed) is replaced by "patient had fevers and cough" (5
+            # words) and the display silently rewrites text the doctor already
+            # read. Requiring the new prefix to start with the current one
+            # makes committed words genuinely immutable.
+            if len(common) > len(self._committed) and common[: len(self._committed)] == self._committed:
                 self._committed = common
 
             tentative = hypothesis[len(self._committed):]

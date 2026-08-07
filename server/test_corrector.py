@@ -93,6 +93,46 @@ expect_unchanged("already-correct amoxicillin", "Amoxicillin 500 mg TDS")
 expect_unchanged("already-correct pantoprazole", "Pantoprazole 40 mg OD")
 
 # --------------------------------------------------------------------------
+# Glued dosage forms
+#
+# Vocabulary priming makes Whisper spell the drug right but it frequently drops
+# the word boundary, emitting "Tabamoxicillin". Observed directly against
+# faster-whisper `tiny` on synthesised speech, not hypothetical.
+# --------------------------------------------------------------------------
+
+expect_contains("glued Tab is split", "Tabamoxicillin 500mg", "Tab Amoxicillin")
+expect_contains("glued Cap is split", "Capgabapentin 300 mg hs", "Cap Gabapentin")
+# Glued *and* misheard *and* split mid-name, all at once. Whisper `tiny`
+# produced exactly this from synthesised speech for "Tab Atorvastatin 20 mg".
+expect_contains("glued plus misheard plus split name",
+                "Advise Tabatorvestat in 20mg at bedtime", "Tab Atorvastatin")
+
+# The form itself must survive. A span match on "Cap Gabapentin" scores high
+# against "Gabapentin" alone and used to swallow the capsule.
+for _form, _line in [("Tab", "Tabamoxicillin 500mg"), ("Cap", "Capgabapentin 300 mg"),
+                     ("Inj", "Inj Ceftriaxone 1 g iv"), ("Syp", "Syp Paracetamol 5 ml tds")]:
+    check(f"{_form} survives correction", _form in correct(_line).text,
+          f"{_line!r} -> {correct(_line).text!r}")
+
+# Ordinary words beginning with a form abbreviation must not be split apart.
+expect_unchanged("'injection' is not split", "take the injection now")
+expect_unchanged("'capsules' is not split", "two capsules daily")
+
+# Dose and route must survive a drug correction.
+check("dose survives", "500" in correct("Tab met foreman 500 bd").text,
+      correct("Tab met foreman 500 bd").text)
+check("route survives", "IV" in correct("Inj Ceftriaxone 1 g iv bd").text,
+      correct("Inj Ceftriaxone 1 g iv bd").text)
+
+# Casing is normalised to the canonical form without being reported as an edit.
+_case = correct("amoxicillin 500 mg tds")
+check("lowercase drug is canonicalised", "Amoxicillin" in _case.text, _case.text)
+check("casing alone is not reported",
+      not [c for c in _case.corrections if c.kind in ("phonetic", "alias")],
+      f"corrections={[(c.original, c.corrected) for c in _case.corrections]}")
+
+
+# --------------------------------------------------------------------------
 # Review flagging
 # --------------------------------------------------------------------------
 
