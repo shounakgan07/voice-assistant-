@@ -418,6 +418,20 @@
   color: var(--text-h);
 }
 
+.soap-label .flag {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--danger);
+  margin-left: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.soap-field textarea.flagged {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
 .subhead {
   font-size: 14px;
   font-weight: 500;

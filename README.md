@@ -136,6 +136,19 @@ anticipated in design:
 - **Every medication in a note is checked back against the transcript.** The prompt tells
   the model not to invent drugs; this is what notices when it did anyway, since a
   fabricated entry is indistinguishable from a real one.
+- **Narrative sections are checked too, and dosing frequencies are cross-checked.** Given
+  only a prescription and no history, Qwen2.5-3B wrote `"cough, fever"` into Subjective,
+  left `not_captured` empty, and rendered a `TDS` order as `"twice daily"` in the Plan.
+  Prose fabrication is the likelier failure of the two — a blank section invites the model
+  to write something plausible, whereas a drug name is a specific token it has less reason
+  to invent.
+
+### On model size
+
+The prompt constrains but does not prevent fabrication, which is why the verification
+layer exists. **Qwen2.5-3B fabricates reproducibly** — it invented the same two symptoms
+on independent runs. Use a 7B-class model (the default) and treat the guards as the
+backstop rather than the primary defence.
 
 ## Tests
 
@@ -143,6 +156,7 @@ anticipated in design:
 cd server
 venv\Scripts\python.exe test_corrector.py     # correction, incl. must-not-corrupt cases
 venv\Scripts\python.exe test_streaming.py     # LocalAgreement-2 commit policy
+venv\Scripts\python.exe test_note_builder.py  # fabrication detection
 ```
 
 The negative cases matter more than the positive ones. A missed correction leaves the
@@ -150,8 +164,11 @@ doctor's own words on screen; a wrong one silently substitutes a drug with no si
 
 ## Status
 
-Verified end to end: capture, streaming, transcription, correction, the API, and the
-WebSocket protocol — against synthesised speech.
+Verified end to end: capture, streaming, transcription, correction, note generation, the
+API, and the WebSocket protocol — against synthesised speech and a real local LLM.
+
+Note generation on CPU with the 3B model measures ~6 s to load and 16–27 s per note; the
+7B is slower and is still the recommendation.
 
 Not yet verified:
 

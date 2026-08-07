@@ -172,6 +172,129 @@ def _mentioned_in(name: str, transcript: str) -> bool:
     )
 
 
+def _verify_narrative(note: dict, transcript: str) -> list[dict]:
+    """Flag clinical findings in the prose that the transcript does not contain.
+
+    Added after a measured failure, not in anticipation of one. Given a bare
+    prescription with no history at all, Qwen2.5-3B wrote "cough, fever" into
+    the Subjective section, left not_captured empty, and passed verification —
+    because the original check only looked at the medications array.
+
+    Narrative fabrication is the more likely failure of the two: a drug name is
+    a specific token the model has little reason to invent, whereas prose
+    sections invite it to write something clinically plausible rather than
+    leave a section blank.
+
+    Terms are drawn from the recognition vocabulary, so this detects invented
+    symptoms and findings. It cannot detect an invented free-text phrase that
+    uses no vocabulary term — it narrows the failure surface rather than
+    closing it, which is why the UI still asks the doctor to read every field.
+    """
+    from vocab import get_vocabulary
+
+    haystack = normalize_for_match(transcript)
+    haystack_words = set(haystack.split())
+    findings = []
+
+    clinical_terms = [
+        t for t in get_vocabulary().recognition_only
+        if t.isascii() and 3 < len(t) < 40
+    ]
+
+    for section in SOAP_KEYS:
+        text = note.get(section) or ""
+        if not text.strip():
+            continue
+        section_norm = normalize_for_match(text)
+
+        for term in clinical_terms:
+            term_norm = normalize_for_match(term)
+            if not term_norm or term_norm not in section_norm:
+                continue
+            # Present in the note. Is it in what the doctor said?
+            if term_norm in haystack:
+                continue
+
+            if " " in term_norm:
+                # Multi-word findings are compared word-wise, not as a literal
+                # substring. A note condenses what was said — the doctor's
+                # "throat is congested" becomes "throat congested" — and exact
+                # matching flags that faithful rewording as fabricated. Every
+                # word still has to be present, so a genuinely invented finding
+                # is caught.
+                if all(word in haystack_words for word in term_norm.split()):
+                    continue
+            elif any(_ratio(term_norm, word) >= 88 for word in haystack_words if len(word) > 3):
+                # A single word may have been said in another inflection.
+                continue
+
+            findings.append({"section": section, "term": term})
+
+    # One entry per section/term; long vocabularies can match sub-phrases.
+    seen = set()
+    unique = []
+    for item in findings:
+        key = (item["section"], item["term"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
+def _verify_frequencies(note: dict, transcript: str) -> list[dict]:
+    """Flag dosing frequencies in the note that contradict the transcript.
+
+    The same 3B run rendered "TDS" as "twice daily" in the Plan prose while the
+    medications array correctly said TDS. A frequency that silently halves is
+    a dosing error, and it is invisible to any check that only compares drug
+    names.
+    """
+    from vocab import get_vocabulary
+
+    frequencies = {
+        key: meta for key, meta in get_vocabulary().abbreviations.items()
+        if meta.get("category") == "frequency"
+    }
+
+    # Distinct shorthand that prescribes the same thing. SOS and PRN are both
+    # "give it if the patient needs it", so a note rendering an SOS order as
+    # "as needed" is faithful, not a contradiction. Without this the check
+    # fires on correct notes, and a verifier that cries wolf gets ignored
+    # precisely when it is right.
+    equivalent = [{"SOS", "PRN"}]
+
+    def expand(canonicals: set[str]) -> set[str]:
+        out = set(canonicals)
+        for group in equivalent:
+            if out & group:
+                out |= group
+        return out
+
+    transcript_norm = normalize_for_match(transcript)
+    said = expand({
+        meta["canonical"] for key, meta in frequencies.items()
+        if f" {key} " in f" {transcript_norm} " or normalize_for_match(meta["expansion"]) in transcript_norm
+    })
+    if not said:
+        return []
+
+    note_text = " ".join(str(note.get(k) or "") for k in SOAP_KEYS)
+    note_norm = normalize_for_match(note_text)
+
+    # Keyed by canonical so BD and BID, which share the expansion "twice
+    # daily", report once rather than twice.
+    conflicts: dict[str, dict] = {}
+    for meta in frequencies.values():
+        canonical = meta["canonical"]
+        expansion = normalize_for_match(meta["expansion"])
+        if expansion and expansion in note_norm and canonical not in said:
+            conflicts[canonical] = {
+                "in_note": meta["expansion"],
+                "in_transcript": sorted(said),
+            }
+    return list(conflicts.values())
+
+
 def _verify(note: dict, transcript: str) -> list[dict]:
     """Flag medications the transcript does not support.
 
@@ -227,6 +350,7 @@ def build_note(transcript: str, language: str = "en") -> dict:
         return {
             **{k: "" for k in SOAP_KEYS},
             "medications": [], "not_captured": [], "unsupported_medications": [],
+            "unsupported_findings": [], "frequency_conflicts": [],
             "model": None, "verified": True,
         }
 
@@ -245,10 +369,21 @@ def build_note(transcript: str, language: str = "en") -> dict:
         raise NoteBuilderUnavailable(f"model returned unparseable output: {exc}") from exc
 
     unsupported = _verify(note, transcript)
+    findings = _verify_narrative(note, transcript)
+    frequencies = _verify_frequencies(note, transcript)
+
     note["unsupported_medications"] = unsupported
-    note["verified"] = not unsupported
+    note["unsupported_findings"] = findings
+    note["frequency_conflicts"] = frequencies
+    note["verified"] = not (unsupported or findings or frequencies)
     note["model"] = provider.info().get("model")
     note["backend"] = provider.name
+
+    if not note["verified"]:
+        log.warning(
+            "note failed verification: %d unsupported drugs, %d unsupported findings, %d frequency conflicts",
+            len(unsupported), len(findings), len(frequencies),
+        )
     return note
 
 

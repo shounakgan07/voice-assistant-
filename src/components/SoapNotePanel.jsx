@@ -34,6 +34,9 @@ export default function SoapNotePanel({ note, error, onChange, onDiscard }) {
 
   const unsupported = note.unsupported_medications || [];
   const unsupportedNames = new Set(unsupported.map((m) => m.drug));
+  const findings = note.unsupported_findings || [];
+  const frequencyConflicts = note.frequency_conflicts || [];
+  const flaggedSections = new Set(findings.map((f) => f.section));
 
   const updateSection = (key, value) => onChange({ ...note, [key]: value });
   const updateMed = (index, field, value) => {
@@ -67,11 +70,45 @@ export default function SoapNotePanel({ note, error, onChange, onDiscard }) {
         </div>
       )}
 
+      {findings.length > 0 && (
+        // Fabricated narrative is the likelier failure than a fabricated drug:
+        // a prose section invites the model to write something plausible
+        // rather than leave it blank. Measured on Qwen2.5-3B, which wrote
+        // "cough, fever" into Subjective given only a prescription.
+        <div className="review-strip error">
+          <strong>
+            {findings.length} finding{findings.length > 1 ? 's are' : ' is'} not in the transcript
+          </strong>
+          <p>
+            {findings.map((f) => `"${f.term}" (${f.section})`).join(', ')} — not said in the
+            dictation. Remove before using this note.
+          </p>
+        </div>
+      )}
+
+      {frequencyConflicts.length > 0 && (
+        <div className="review-strip error">
+          <strong>Dosing frequency does not match the dictation</strong>
+          <ul>
+            {frequencyConflicts.map((c, i) => (
+              <li key={i}>
+                note says <strong>{c.in_note}</strong> — dictation said{' '}
+                <strong>{c.in_transcript.join(' / ')}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="soap-sections">
         {SECTIONS.map(({ key, label, hint }) => (
           <label key={key} className="soap-field">
-            <span className="soap-label">{label}</span>
+            <span className="soap-label">
+              {label}
+              {flaggedSections.has(key) && <span className="flag"> unverified content</span>}
+            </span>
             <textarea
+              className={flaggedSections.has(key) ? 'flagged' : ''}
               value={note[key] || ''}
               placeholder={`${hint} — empty means the transcript did not cover this`}
               rows={3}
