@@ -206,8 +206,39 @@ def llm_model_name() -> str:
 # is not something to leave readable by any origin, so this is now an explicit
 # allowlist.
 CORS_ORIGINS = [
-    o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()
+    o.strip()
+    for o in _env(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,https://localhost:5173,https://127.0.0.1:5173",
+    ).split(",")
+    if o.strip()
 ]
+
+# Serving the app to other devices means its origin is a private IP that is not
+# known ahead of time and changes with the network. Rather than require the
+# address be pinned in config, this admits any RFC1918 or CGNAT origin — which
+# covers LAN, ZeroTier and Tailscale alike.
+#
+# Off by default. Turning it on makes the backend answer any device on the
+# network, and the app has no authentication: every peer that can route to this
+# machine can open it and dictate. Acceptable on a private overlay you control,
+# not on a network you share.
+ALLOW_PRIVATE_NETWORK_ORIGINS = _env_bool("ALLOW_PRIVATE_NETWORK_ORIGINS", False)
+
+_PRIVATE_ORIGIN_REGEX = (
+    r"https?://("
+    r"localhost"
+    r"|127\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+    r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+    r"|192\.168\.\d{1,3}\.\d{1,3}"
+    r"|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
+    r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}"
+    r")(:\d+)?$"
+)
+
+CORS_ORIGIN_REGEX = _env(
+    "CORS_ORIGIN_REGEX", _PRIVATE_ORIGIN_REGEX if ALLOW_PRIVATE_NETWORK_ORIGINS else ""
+)
 
 
 def summary() -> dict:
@@ -232,5 +263,9 @@ def summary() -> dict:
             "note_language": NOTE_LANGUAGE,
             "pin_after_detect": PIN_LANGUAGE_AFTER_DETECT,
         },
-        "llm": {"enabled": LLM_ENABLED, "model": LLM_MODEL, "host": LLM_HOST},
+        "llm": {"enabled": LLM_ENABLED, "backend": LLM_BACKEND, "model": llm_model_name()},
+        "network": {
+            "cors_origins": CORS_ORIGINS,
+            "private_network_origins": ALLOW_PRIVATE_NETWORK_ORIGINS,
+        },
     }

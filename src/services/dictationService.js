@@ -10,9 +10,25 @@
 // doctor can see the microphone is working; the `final` message carries the
 // transcript from the full-accuracy pass and replaces everything shown before.
 
-const BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST ?? '127.0.0.1:8000';
-const WS_URL = `ws://${BACKEND_HOST}/ws/dictate`;
-export const HTTP_URL = `http://${BACKEND_HOST}`;
+// Both the scheme and the host follow the page.
+//
+// Scheme: an https page cannot open a ws:// socket — the browser blocks it as
+// mixed content — so the hardcoded ws:// broke the moment the app was served
+// over TLS. TLS is not optional here either: getUserMedia is unavailable
+// outside a secure context, so a page reached at anything other than localhost
+// must be https, and the socket must therefore be wss.
+//
+// Host: defaulting to the page's own hostname means a device opening
+// https://10.147.17.78:5173 talks to the backend on the same address without
+// any per-device configuration. VITE_BACKEND_HOST overrides it when the
+// backend lives elsewhere.
+const SECURE = typeof window !== 'undefined' && window.location.protocol === 'https:';
+const DEFAULT_HOST =
+  typeof window !== 'undefined' ? `${window.location.hostname}:8000` : '127.0.0.1:8000';
+const BACKEND_HOST = import.meta.env.VITE_BACKEND_HOST ?? DEFAULT_HOST;
+
+const WS_URL = `${SECURE ? 'wss' : 'ws'}://${BACKEND_HOST}/ws/dictate`;
+export const HTTP_URL = `${SECURE ? 'https' : 'http'}://${BACKEND_HOST}`;
 
 const TARGET_SAMPLE_RATE = 16000;
 

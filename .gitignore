@@ -60,3 +60,6 @@ Thumbs.db
 # Local env overrides (may contain deployment paths)
 server/.env
 dist/
+
+# Self-signed development certificates — regenerate with: python server/make_cert.py
+server/certs/

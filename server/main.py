@@ -41,10 +41,12 @@ log = logging.getLogger("main")
 app = FastAPI(title="Medical Dictation Backend")
 
 # An explicit allowlist rather than "*". Dictated clinical content should not
-# be readable by any origin that asks.
+# be readable by any origin that asks. The regex is empty unless private-network
+# access is deliberately enabled.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
+    allow_origin_regex=config.CORS_ORIGIN_REGEX or None,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
