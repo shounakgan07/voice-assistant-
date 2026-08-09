@@ -145,19 +145,50 @@ Common causes when it still does not connect:
 
 ### Choosing models
 
-`WHISPER_MODEL` is the accuracy lever. `tiny` is for development only — it produced every
-mishearing in the table above. Use `small` as a floor and `large-v3` where a GPU allows.
+`WHISPER_MODEL` is the accuracy lever, and it matters more than anything else in the
+pipeline. `tiny` is for development only — it produced every mishearing in the table
+above, including misspelling Atorvastatin as `atorvestat`. Larger models fix the error at
+source, leaving the corrector to do only cosmetic work.
+
+Measured on an RTX 3050 Laptop (4 GB), transcribing a 20-second clinical note:
+
+| Model | Device | VRAM | Inference | Drug name |
+|---|---|---|---|---|
+| `tiny` | CPU | — | 1.3 s | `Tabatorvestat in` — misspelled |
+| `small` | cuda / int8_float16 | 351 MB | 1.0 s | `Tab atorvastatin` — correct |
+| `large-v3` | cuda / int8_float16 | **1888 MB** | 2.0 s | `tabatorvastatin` — correct |
+
+`large-v3` at `int8_float16` fits a 4 GB card with room to spare; `float16` would need
+~4.7 GB and will not. Note that `small` on GPU beats `tiny` on CPU on both speed and
+accuracy, so there is no reason to run `tiny` outside development.
+
+GPU inference needs the CUDA runtime libraries, which the driver does not supply:
+
+```bash
+pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
+```
+
+Without them the GPU path fails with `Library cublas64_12.dll is not found`, which reads
+like a broken CUDA install rather than a missing package. On Windows `cuda_paths.py`
+registers their DLL directories automatically, since the loader does not search
+site-packages.
 
 On a 4 GB card, Whisper and a 7B LLM do not co-fit in VRAM. They run at different times,
-so the intended split is Whisper on GPU (continuous during dictation, latency-critical)
-and the LLM on CPU (once, afterwards, where slow is fine):
+so the split is Whisper on GPU (continuous during dictation, latency-critical) and the
+LLM on CPU (once, afterwards, where slow is acceptable but out-of-memory is not):
 
 ```
 WHISPER_MODEL=large-v3
 WHISPER_DEVICE=cuda
-WHISPER_COMPUTE_TYPE=int8_float16   # float16 needs ~4.7 GB and will not fit
+WHISPER_COMPUTE_TYPE=int8_float16
+WHISPER_DRAFT_MODEL=small
+WHISPER_DRAFT_DEVICE=cuda
 LLAMACPP_N_GPU_LAYERS=0
 ```
+
+Device and compute type are validated against each other at startup: a GPU-only compute
+type on a CPU device falls back to a supported one rather than failing at model load, so
+a `.env` written for this machine still works on a CPU-only one.
 
 ## Guards
 

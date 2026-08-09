@@ -26,6 +26,11 @@ import logging
 import threading
 
 import numpy as np
+
+# Must precede the faster_whisper import: CTranslate2 resolves cuBLAS and cuDNN
+# when the extension module loads, and on Windows those live in site-packages
+# where the DLL loader does not look. Registering afterwards is too late.
+import cuda_paths  # noqa: F401  (import for side effect)
 from faster_whisper import WhisperModel
 
 import config

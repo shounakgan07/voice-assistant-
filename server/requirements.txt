@@ -10,6 +10,17 @@ faster-whisper>=1.0.3
 # faster-whisper as a float32 array, skipping a file round-trip.
 numpy>=1.24
 
+# CUDA runtime for GPU transcription. The NVIDIA driver does not provide these
+# — CTranslate2 links cuBLAS and cuDNN at load time, and without them the GPU
+# path fails with "Library cublas64_12.dll is not found", which reads like a
+# broken CUDA install rather than a missing package.
+#
+# Omit both on a CPU-only machine; nothing else depends on them. On Windows,
+# cuda_paths.py registers their DLL directories, since the loader does not
+# search site-packages.
+nvidia-cublas-cu12; platform_machine != "arm64"
+nvidia-cudnn-cu12; platform_machine != "arm64"
+
 # Phonetic/fuzzy matching in corrector.py. Optional in the sense that the
 # module falls back to stdlib difflib, but accuracy is measurably better with
 # it: "met foreman" -> Metformin scores 93.7 here versus 84.2 on difflib.

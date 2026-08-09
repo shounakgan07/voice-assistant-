@@ -19,6 +19,31 @@ PROJECT_ROOT = SERVER_DIR.parent
 VOCAB_DATA_DIR = SERVER_DIR / "vocab" / "data"
 
 
+def _load_dotenv(path: Path) -> None:
+    """Read server/.env into the environment.
+
+    Hand-rolled rather than pulling in python-dotenv: the format needed here is
+    KEY=value with comments, and a dependency for that is not worth it.
+
+    Real environment variables always win, so `WHISPER_MODEL=tiny python ...`
+    still overrides the file — which is how the benchmarks were run without
+    editing config.
+    """
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(SERVER_DIR / ".env")
+
+
 def _env(key: str, default: str) -> str:
     value = os.getenv(key)
     return value if value else default
@@ -59,13 +84,50 @@ SAMPLE_RATE = 16_000
 # This is the only transcript allowed to reach the note builder.
 # --------------------------------------------------------------------------
 
+def _resolve_compute_type(device: str, requested: str) -> str:
+    """Return a compute type the device can actually run.
+
+    Device and compute type are configured separately, so they can disagree —
+    and the pairing is not free-form. Copying a GPU .env onto a CPU machine, or
+    overriding just WHISPER_DEVICE for a test run, leaves int8_float16 against
+    a CPU backend, which fails at model construction with:
+
+        ValueError: Requested int8_float16 compute type, but the target device
+        or backend do not support efficient int8_float16 computation.
+
+    Asking CTranslate2 what the device supports is exact, and beats a hardcoded
+    table that would drift as backends change. Falling back is right here
+    because the request is a performance preference, not a correctness one:
+    the transcript is the same either way.
+    """
+    fallbacks = ["int8_float16", "int8", "float32"] if device == "cuda" else ["int8", "float32"]
+
+    try:
+        import ctranslate2
+
+        supported = ctranslate2.get_supported_compute_types(device)
+    except Exception:
+        return requested  # cannot verify — let the model loader decide
+
+    if requested in supported:
+        return requested
+
+    for candidate in fallbacks:
+        if candidate in supported:
+            return candidate
+    return requested
+
+
 WHISPER_MODEL = _env("WHISPER_MODEL", "small")
 WHISPER_DEVICE = _env("WHISPER_DEVICE", "cpu")
 
 # int8 on CPU; int8_float16 on GPU because large-v3 in full float16 needs
-# ~4.7 GB and will not fit on a 4 GB card, whereas int8_float16 lands ~2.5 GB.
+# ~4.7 GB and will not fit on a 4 GB card, whereas int8_float16 measured
+# 1888 MB on an RTX 3050.
 _DEFAULT_COMPUTE = "int8_float16" if WHISPER_DEVICE == "cuda" else "int8"
-WHISPER_COMPUTE_TYPE = _env("WHISPER_COMPUTE_TYPE", _DEFAULT_COMPUTE)
+WHISPER_COMPUTE_TYPE = _resolve_compute_type(
+    WHISPER_DEVICE, _env("WHISPER_COMPUTE_TYPE", _DEFAULT_COMPUTE)
+)
 
 # Beam search costs latency and buys accuracy. For dictation that trade is
 # worth taking: the doctor is already waiting, and a mis-heard drug name is
@@ -86,7 +148,9 @@ DRAFT_ENABLED = _env_bool("DRAFT_ENABLED", True)
 DRAFT_MODEL = _env("WHISPER_DRAFT_MODEL", "base")
 DRAFT_DEVICE = _env("WHISPER_DRAFT_DEVICE", WHISPER_DEVICE)
 _DEFAULT_DRAFT_COMPUTE = "int8_float16" if DRAFT_DEVICE == "cuda" else "int8"
-DRAFT_COMPUTE_TYPE = _env("WHISPER_DRAFT_COMPUTE_TYPE", _DEFAULT_DRAFT_COMPUTE)
+DRAFT_COMPUTE_TYPE = _resolve_compute_type(
+    DRAFT_DEVICE, _env("WHISPER_DRAFT_COMPUTE_TYPE", _DEFAULT_DRAFT_COMPUTE)
+)
 DRAFT_BEAM_SIZE = 1
 
 # How often the rolling window is re-transcribed. On CPU a pass over a 15 s
