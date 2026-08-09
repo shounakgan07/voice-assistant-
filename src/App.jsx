@@ -92,6 +92,7 @@ export default function App() {
           result={result}
           onChange={setTranscript}
           onBuildNote={handleBuildNote}
+          onExport={(text) => exportNoteAsText(text, null)}
           noteBusy={noteBusy}
         />
       )}

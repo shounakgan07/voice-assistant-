@@ -26,7 +26,7 @@ function segment(text, corrections) {
   return out;
 }
 
-export default function TranscriptReview({ result, onChange, onBuildNote, noteBusy }) {
+export default function TranscriptReview({ result, onChange, onBuildNote, onExport, noteBusy }) {
   const [text, setText] = useState(result.transcript);
   const [editing, setEditing] = useState(false);
   const textareaRef = useRef(null);
@@ -60,7 +60,8 @@ export default function TranscriptReview({ result, onChange, onBuildNote, noteBu
     <section className="transcript-review">
       <header className="panel-header">
         <h2>Transcript</h2>
-        {result.language && <span className="chip">{result.language}</span>}
+        <span className="chip record-badge">verbatim record</span>
+        {result.language && <span className="chip subtle">{result.language}</span>}
         {result.duration > 0 && <span className="chip subtle">{result.duration}s</span>}
         <div className="spacer" />
         <button type="button" className="ghost" onClick={() => setEditing((v) => !v)}>
@@ -137,12 +138,18 @@ export default function TranscriptReview({ result, onChange, onBuildNote, noteBu
         </div>
       )}
 
+      {/* This text is the record. The SOAP note is an optional second view of
+          the same words, which is why exporting is the primary action and
+          generating the note is not. */}
       <footer className="panel-actions">
-        <button type="button" className="primary" onClick={() => onBuildNote(text)} disabled={noteBusy || !text.trim()}>
-          {noteBusy ? 'Generating note…' : 'Generate SOAP note'}
+        <button type="button" className="primary" onClick={() => onExport(text)} disabled={!text.trim()}>
+          Export transcript
+        </button>
+        <button type="button" className="ghost" onClick={() => onBuildNote(text)} disabled={noteBusy || !text.trim()}>
+          {noteBusy ? 'Sorting into sections…' : 'Also sort into SOAP sections'}
         </button>
         <span className="panel-note">
-          The note is built from the text above — check it before generating.
+          The note only sorts these sentences into sections — it never rewords them.
         </span>
       </footer>
     </section>

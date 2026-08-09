@@ -36,7 +36,11 @@ export default function SoapNotePanel({ note, error, onChange, onDiscard }) {
   const unsupportedNames = new Set(unsupported.map((m) => m.drug));
   const findings = note.unsupported_findings || [];
   const frequencyConflicts = note.frequency_conflicts || [];
-  const flaggedSections = new Set(findings.map((f) => f.section));
+  const rewritten = note.rewritten_sentences || [];
+  const flaggedSections = new Set([
+    ...findings.map((f) => f.section),
+    ...rewritten.map((r) => r.section),
+  ]);
 
   const updateSection = (key, value) => onChange({ ...note, [key]: value });
   const updateMed = (index, field, value) => {
@@ -67,6 +71,25 @@ export default function SoapNotePanel({ note, error, onChange, onDiscard }) {
             {unsupported.length > 1 ? 'these' : 'this'} without support from what was said. Remove or
             correct before using this note.
           </p>
+        </div>
+      )}
+
+      {rewritten.length > 0 && (
+        // The note is meant to sort sentences, not write them. Anything here
+        // is wording the doctor did not use, which for a clinical record is an
+        // unreviewed edit regardless of whether it reads correctly.
+        <div className="review-strip error">
+          <strong>
+            {rewritten.length} sentence{rewritten.length > 1 ? 's were' : ' was'} reworded, not copied
+          </strong>
+          <ul>
+            {rewritten.map((r, i) => (
+              <li key={i}>
+                <span className="section-tag">{r.section}</span> “{r.text}”
+              </li>
+            ))}
+          </ul>
+          <p>Not what was dictated. Use the transcript above as the record.</p>
         </div>
       )}
 

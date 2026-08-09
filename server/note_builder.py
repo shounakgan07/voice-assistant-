@@ -1,25 +1,35 @@
-"""Turns a corrected transcript into a structured SOAP note.
+"""Sorts a corrected transcript into SOAP sections.
 
-This is the only component in the pipeline that is allowed to reorganise the
-doctor's words, and it is the one with the most dangerous failure mode. A small
-model asked to write a clinical note will not say "the transcript does not
-mention vitals" -- it will write plausible vitals, because plausible text is
-what it is trained to produce. Invented findings in a medical record are worse
-than no record.
+The model is a sorter, not a writer. It decides which section each sentence
+belongs in and copies it across unchanged; it does not reword, summarise or
+compose. A clinical record should say what the clinician said, and any
+paraphrase is a small unreviewed edit to a medical document.
 
-Three things constrain that:
+That constraint also removes most of the room for the dangerous failure. A
+model asked to *write* a note will not say "the transcript does not mention
+vitals" — it will write plausible vitals, because plausible text is what it is
+trained to produce. A model asked only to *sort* has nowhere to put an
+invention.
 
-  1. The prompt permits reorganisation only, never inference, and gives the
-     model an explicit place to put gaps (`not_captured`) so omitting is an
-     available action rather than a failure.
-  2. Output is JSON against a fixed schema, so a rambling answer fails loudly
-     at parse time instead of silently becoming the note.
-  3. Every medication the model emits is checked back against the transcript.
-     A drug that does not appear in what the doctor actually said is flagged,
-     regardless of how confident the model was.
+Four things enforce it:
 
-Guard 3 is the important one. The first two shape the model's behaviour; only
-the third detects when shaping failed.
+  1. The prompt permits copying only, and gives the model an explicit place to
+     put gaps (`not_captured`) so omitting is an available action.
+  2. Output is JSON against a fixed schema — on llama.cpp this compiles to a
+     grammar, so a malformed note is unreachable rather than merely unlikely.
+  3. Every medication is checked back against the transcript.
+  4. Every sentence in every section is checked to be present in the
+     transcript, on normalised text so punctuation and casing do not count as
+     changes.
+
+Guard 4 is the strongest and supersedes the vocabulary-based check: that one
+only notices fabrication using terms it knows, while this notices any wording
+the doctor did not use. The prompt shapes behaviour; only the guards detect
+when shaping failed.
+
+Note that verbatim copying and translation are mutually exclusive — a
+translated sentence is not the one the doctor said — so the note is in whatever
+language was dictated, and NOTE_LANGUAGE no longer applies.
 """
 
 import json
@@ -80,13 +90,23 @@ except ImportError:  # pragma: no cover
 
 SOAP_KEYS = ("subjective", "objective", "assessment", "plan")
 
-_SYSTEM_PROMPT = """You are a clinical scribe. You convert a doctor's dictated transcript into a structured SOAP note.
+_SYSTEM_PROMPT = """You are a clinical scribe. You sort a doctor's dictated sentences into SOAP sections. You are a sorter, not a writer.
 
-ABSOLUTE RULE: You may only reorganise information that is present in the transcript. You must never add, infer, complete, or guess any clinical detail. If the doctor did not say it, it does not go in the note.
+ABSOLUTE RULE: COPY the doctor's sentences EXACTLY as they appear in the transcript. Reproduce them word for word, character for character. You decide only which section each sentence belongs in.
 
-This includes: do not invent vital signs, do not infer a diagnosis the doctor did not state, do not add examination findings that were not mentioned, do not complete a partial drug order, do not add standard advice the doctor did not give.
+You must NOT:
+- reword, rephrase, or "improve" anything
+- summarise, shorten, or condense
+- expand abbreviations or correct grammar
+- merge sentences or split them
+- add any word the doctor did not say
+- invent vital signs, findings, diagnoses, or advice
+
+Every sentence you output must be findable, verbatim, in the transcript. If you cannot copy a sentence exactly, leave it out.
 
 If a SOAP section has nothing in the transcript, return an empty string for it. Empty is correct. Never fill a section to make the note look complete.
+
+The medications array is the one exception: there you extract the drug, strength and frequency into separate fields, still using the doctor's own words for each value.
 
 Return ONLY a JSON object, no prose before or after, with exactly these keys:
 
@@ -109,17 +129,15 @@ Return ONLY a JSON object, no prose before or after, with exactly these keys:
   "not_captured": ["list anything the transcript left ambiguous or incomplete"]
 }"""
 
-_LANGUAGE_CLAUSE = {
-    "en": (
-        "Write the note in English even if the transcript is in Hindi or Marathi. "
-        "Translate the clinical content faithfully; do not embellish it during translation. "
-        "Keep all drug names in Latin script."
-    ),
-    "same": (
-        "Write the note in the same language the doctor dictated in. "
-        "Keep all drug names in Latin script regardless."
-    ),
-}
+# Verbatim copying and translation are mutually exclusive: a translated sentence
+# is by definition not the one the doctor said. Copying wins, so NOTE_LANGUAGE
+# no longer controls the note's language — the dictation does. A Hindi
+# dictation produces a Hindi note.
+_LANGUAGE_CLAUSE = (
+    "Keep every sentence in the language the doctor used. Do NOT translate. "
+    "A Hindi or Marathi sentence stays in Hindi or Marathi, exactly as transcribed. "
+    "Drug names are already in Latin script in the transcript; leave them as they are."
+)
 
 
 # Kept as the name main.py catches; the provider layer raises the same class.
@@ -127,7 +145,7 @@ NoteBuilderUnavailable = LLMUnavailable
 
 
 def _language_clause() -> str:
-    return _LANGUAGE_CLAUSE.get(config.NOTE_LANGUAGE, _LANGUAGE_CLAUSE["en"])
+    return _LANGUAGE_CLAUSE
 
 
 def _extract_json(raw: str) -> dict:
@@ -170,6 +188,61 @@ def _mentioned_in(name: str, transcript: str) -> bool:
         for word in haystack.split()
         if len(word) >= 4
     )
+
+
+def _verify_extractive(note: dict, transcript: str) -> list[dict]:
+    """Flag sentences in the note that are not copied from the transcript.
+
+    The strongest guard available, and it supersedes rather than replaces the
+    vocabulary-based check below. That one can only notice fabrication that
+    happens to use a term it knows about; this one notices *any* wording the
+    doctor did not use, because the note is supposed to be a rearrangement of
+    the transcript and nothing else.
+
+    Comparison is on normalised text, so punctuation and casing differences do
+    not register as fabrication — the model reformatting "chest is clear." to
+    "Chest is clear" is not a content change. Anything that survives that is a
+    genuine difference in words.
+    """
+    haystack_words = normalize_for_match(transcript).split()
+    if not haystack_words:
+        return []
+
+    invented = []
+    for section in SOAP_KEYS:
+        text = (note.get(section) or "").strip()
+        if not text:
+            continue
+
+        for sentence in re.split(r"(?<=[.;])\s+|\n+", text):
+            sentence = sentence.strip(" .;,\n")
+            words = normalize_for_match(sentence).split()
+            # Fragments are skipped: a two-word clause matches too easily to
+            # mean anything, and flagging it would be noise.
+            if len(words) < 3:
+                continue
+            if not _is_subsequence(words, haystack_words):
+                invented.append({"section": section, "text": sentence})
+    return invented
+
+
+def _is_subsequence(needle: list[str], haystack: list[str]) -> bool:
+    """Whether every word appears in the transcript, in order.
+
+    Sub-selection is allowed, addition is not — which is exactly the line
+    between sorting and rewriting. A compound sentence often has to be split
+    across sections ("On examination temperature is 101.2, throat is congested"
+    puts the vital in one place and the finding in another), so requiring a
+    contiguous match flags correct behaviour. But any word the doctor did not
+    say, or said in a different order, breaks the subsequence and is caught.
+
+    Omission is deliberately not treated as fabrication here. Dropping content
+    is a real risk — a vital sign left out of a note matters — but it is a
+    different failure from inventing content, and this guard is about the
+    latter. The verbatim transcript above the note remains the record.
+    """
+    iterator = iter(haystack)
+    return all(word in iterator for word in needle)
 
 
 def _verify_narrative(note: dict, transcript: str) -> list[dict]:
@@ -350,7 +423,7 @@ def build_note(transcript: str, language: str = "en") -> dict:
         return {
             **{k: "" for k in SOAP_KEYS},
             "medications": [], "not_captured": [], "unsupported_medications": [],
-            "unsupported_findings": [], "frequency_conflicts": [],
+            "unsupported_findings": [], "frequency_conflicts": [], "rewritten_sentences": [],
             "model": None, "verified": True,
         }
 
@@ -371,18 +444,21 @@ def build_note(transcript: str, language: str = "en") -> dict:
     unsupported = _verify(note, transcript)
     findings = _verify_narrative(note, transcript)
     frequencies = _verify_frequencies(note, transcript)
+    rewritten = _verify_extractive(note, transcript)
 
     note["unsupported_medications"] = unsupported
     note["unsupported_findings"] = findings
     note["frequency_conflicts"] = frequencies
-    note["verified"] = not (unsupported or findings or frequencies)
+    note["rewritten_sentences"] = rewritten
+    note["verified"] = not (unsupported or findings or frequencies or rewritten)
     note["model"] = provider.info().get("model")
     note["backend"] = provider.name
 
     if not note["verified"]:
         log.warning(
-            "note failed verification: %d unsupported drugs, %d unsupported findings, %d frequency conflicts",
-            len(unsupported), len(findings), len(frequencies),
+            "note failed verification: %d unsupported drugs, %d unsupported findings, "
+            "%d frequency conflicts, %d rewritten sentences",
+            len(unsupported), len(findings), len(frequencies), len(rewritten),
         )
     return note
 

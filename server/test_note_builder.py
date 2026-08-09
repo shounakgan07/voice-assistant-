@@ -13,7 +13,7 @@ Run: venv\\Scripts\\python.exe test_note_builder.py
 
 import sys
 
-from note_builder import _verify, _verify_frequencies, _verify_narrative
+from note_builder import _verify, _verify_extractive, _verify_frequencies, _verify_narrative
 
 _results: list[tuple[bool, str, str]] = []
 
@@ -103,6 +103,53 @@ check("faithful note: no frequency conflicts", not _verify_frequencies(good, FUL
 
 # Empty sections are the correct output for an absent topic, never a finding.
 check("empty sections produce no findings", not _verify_narrative(note(), BARE_RX))
+
+
+# --------------------------------------------------------------------------
+# Extractive check: sections must copy the transcript, not reword it
+# --------------------------------------------------------------------------
+
+# Copied verbatim — the note's whole job.
+copied = note(
+    subjective="Patient is a 34 year old male with fever since 3 days and sore throat.",
+    # A sub-selection of a compound sentence: the temperature was sorted
+    # elsewhere. Allowed — sorting often has to split a dictated sentence.
+    objective="On examination throat is congested, chest is clear.",
+    assessment="Diagnosis acute pharyngitis.",
+)
+check("verbatim sections are not flagged", not _verify_extractive(copied, FULL_NOTE),
+      f"{_verify_extractive(copied, FULL_NOTE)}")
+
+# Reworded rather than copied. Reads fine, says something the doctor did not.
+reworded = note(subjective="The patient reports a three day history of pyrexia with pharyngeal pain.")
+check("reworded sentence is flagged", len(_verify_extractive(reworded, FULL_NOTE)) == 1,
+      f"{_verify_extractive(reworded, FULL_NOTE)}")
+
+# Condensing is still rewriting: "fever since 3 days, sore throat" is not a
+# sentence the doctor said, even though every word appears somewhere.
+condensed = note(subjective="Fever three days, sore throat, no cough reported anywhere.")
+check("condensed-with-additions is flagged", len(_verify_extractive(condensed, FULL_NOTE)) >= 1,
+      f"{_verify_extractive(condensed, FULL_NOTE)}")
+
+# Punctuation and casing are formatting, not content, and must not be flagged.
+reformatted = note(objective="on examination throat is congested chest is clear")
+check("punctuation/casing differences are not flagged",
+      not _verify_extractive(reformatted, FULL_NOTE),
+      f"{_verify_extractive(reformatted, FULL_NOTE)}")
+
+check("empty sections are not flagged", not _verify_extractive(note(), FULL_NOTE))
+
+# Hindi must survive untranslated: verbatim copying and translation cannot both
+# hold, and copying wins.
+HINDI = "मरीज को तीन दिन से बुखार है और गले में दर्द है. Tab Amoxicillin 500 mg TDS."
+hindi_copied = note(subjective="मरीज को तीन दिन से बुखार है और गले में दर्द है.")
+check("verbatim Hindi is not flagged", not _verify_extractive(hindi_copied, HINDI),
+      f"{_verify_extractive(hindi_copied, HINDI)}")
+
+hindi_translated = note(subjective="Patient has had fever for three days and throat pain.")
+check("translated Hindi is flagged as reworded",
+      len(_verify_extractive(hindi_translated, HINDI)) == 1,
+      f"{_verify_extractive(hindi_translated, HINDI)}")
 
 
 if __name__ == "__main__":
