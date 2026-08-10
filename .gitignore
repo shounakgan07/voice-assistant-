@@ -13,6 +13,10 @@ dist/
 dist-ssr/
 *.local
 
+# Packaged extension. Build output, rebuilt by "npm run build:ext" — a 23 MB
+# binary in git history that nobody can diff is worse than a build step.
+extension/*.zip
+
 # Python
 server/venv/
 __pycache__/

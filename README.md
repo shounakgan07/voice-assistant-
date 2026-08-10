@@ -231,15 +231,50 @@ a `.env` written for this machine still works on a CPU-only one.
 browser** — no Python, no server, no CUDA. Install it on a machine and it works there;
 there is nothing to reach over the network and no certificate to accept.
 
+### Install
+
+Build it:
+
 ```bash
 npm install
-npm run build:ext
-# chrome://extensions -> Developer mode -> Load unpacked -> extension/dist
+npm run build:ext          # -> extension/dist, ~23 MB
 ```
 
-`Ctrl+Shift+D` opens the panel (rebindable at `chrome://extensions/shortcuts`). Dictate,
-check the transcript, press **Insert into page** and the text goes into whatever field was
-last focused — an EMR text box, a form, anything the browser can reach.
+Then in Chrome or Edge:
+
+1. Open `chrome://extensions` (Edge: `edge://extensions`).
+2. Turn on **Developer mode** — top-right toggle.
+3. Click **Load unpacked** and select the **`extension/dist`** folder. Select the folder
+   itself; do not open it and select the files inside.
+4. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to
+   Clinical Dictation.
+
+To install on a machine without Node, zip `extension/dist` and carry it across —
+`Compress-Archive -Path extension\dist\* -DestinationPath clinical-dictation.zip`. Extract
+it on the other machine and Load unpacked from the extracted folder. The zip is ~5.7 MB;
+Chrome cannot install a `.zip` or an unsigned `.crx` directly, so the folder is the unit
+of installation either way.
+
+### Using it
+
+`Ctrl+Shift+D` opens the panel, or click the toolbar icon. Rebind at
+`chrome://extensions/shortcuts`.
+
+1. **Click into the text field you want the note to land in** — the extension remembers
+   the last field you focused, because focus leaves the page the moment you click Stop.
+2. Press **Start dictation** and allow the microphone when Chrome asks. The prompt appears
+   once, for the extension itself.
+3. Speak the prescription, then press **Stop and transcribe**.
+4. Check the transcript and the correction list, edit anything wrong, then press
+   **Insert into page**.
+
+**First run downloads the model** — around 250 MB on a GPU machine, 85 MB on a CPU one.
+That needs internet once; the browser caches it and every run after is offline. Pick the
+model before the first dictation if you want a different size.
+
+**Restricted pages.** `chrome://` pages, the Chrome Web Store and other extensions' pages
+do not allow content scripts, so Insert cannot reach them. The panel says so and the Copy
+button is the way out.
 
 ### CPU and GPU
 
