@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinical Dictation</title>
+    <link rel="stylesheet" href="./src/sidepanel/panel.css" />
+  </head>
+  <body>
+    <header class="head">
+      <h1>Clinical Dictation</h1>
+      <p class="backend" id="backend">checking device…</p>
+    </header>
+
+    <section class="settings">
+      <label>
+        <span>Model</span>
+        <select id="model"></select>
+      </label>
+      <label>
+        <span>Language</span>
+        <select id="language">
+          <option value="">Detect</option>
+          <option value="en" selected>English</option>
+          <option value="hi">Hindi</option>
+          <option value="mr">Marathi</option>
+        </select>
+      </label>
+    </section>
+
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><div class="fill" id="progress-fill"></div></div>
+      <p id="progress-label">downloading model…</p>
+    </div>
+
+    <section class="record">
+      <button id="record" class="record-btn" type="button">
+        <span class="dot"></span>
+        <span id="record-label">Start dictation</span>
+      </button>
+      <div class="level"><div class="level-fill" id="level"></div></div>
+      <p class="hint" id="hint">Click a text field on the page, then dictate.</p>
+    </section>
+
+    <section class="result" id="result" hidden>
+      <label class="field">
+        <span>Transcript — correct it before inserting</span>
+        <textarea id="transcript" rows="8" spellcheck="false"></textarea>
+      </label>
+
+      <div class="corrections" id="corrections" hidden>
+        <p class="corrections-head" id="corrections-head"></p>
+        <ul id="corrections-list"></ul>
+      </div>
+
+      <div class="actions">
+        <button id="insert" class="primary" type="button">Insert into page</button>
+        <button id="copy" class="secondary" type="button">Copy</button>
+      </div>
+      <p class="status" id="status"></p>
+    </section>
+
+    <footer class="foot">
+      <p>
+        Runs entirely on this device. No audio or text leaves the browser.
+        <strong>Prototype — not for real patient data.</strong>
+      </p>
+    </footer>
+
+    <script type="module" src="./src/sidepanel/panel.js"></script>
+  </body>
+</html>

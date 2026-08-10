@@ -5,8 +5,15 @@ note; the system transcribes it, corrects medical terminology, and structures it
 a SOAP note. Speech recognition, correction and note generation all run on the machine
 — no audio or clinical text leaves it, and nothing is written to disk.
 
-Supports English, Hindi and Marathi input. Notes render in English by default, which is
-the usual convention for Indian clinical records (`NOTE_LANGUAGE` changes it).
+Supports English, Hindi and Marathi input. The note comes out in whatever language was
+dictated: the builder sorts the doctor's own sentences into sections and copies them
+across unchanged, and a translated sentence is not the one that was said.
+
+It ships two ways. The **web app** is the full pipeline — large-v3, a live draft pass and
+LLM note generation — and needs the Python backend running. The **browser extension**
+runs Whisper and the whole correction layer inside the browser with no server at all, and
+types the result straight into the field the doctor is already in. See
+[Browser extension](#browser-extension).
 
 > **Prototype.** No authentication, encryption, audit logging or persistence, and no
 > clinical validation of any kind. Not for use with real patient data. See
@@ -71,6 +78,9 @@ only point at which a mis-transcribed dose can be caught.
 | `server/note_builder.py` | Transcript → SOAP JSON, with a hallucination check |
 | `server/llm_provider.py` | Swappable LLM backends (llama.cpp, Ollama) |
 | `server/main.py` | REST + WebSocket API |
+| `extension/src/lib/` | The same correction layer, ported to JS, plus in-browser Whisper |
+| `extension/src/sidepanel/` | The panel the doctor dictates into |
+| `extension/src/content/` | Inserts the transcript into the page's focused field |
 
 ## Setup
 
@@ -100,6 +110,23 @@ Copy `.env.example` to `.env` to change models, device or note language.
 npm install
 npm run dev            # http://localhost:5173
 ```
+
+### Global hotkey
+
+`Ctrl+Shift+V` opens the app from anywhere in Windows, starting the servers first if they
+are not already listening:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
+```
+
+Windows only honours `.lnk` hotkeys for shortcuts in the Start Menu or on the Desktop, so
+the script writes there; no elevation is needed. The launcher checks each port rather than
+spawning duplicates, so pressing the key repeatedly is harmless, and it picks up the TLS
+certificate automatically when one exists.
+
+`Ctrl+Shift+V` is "paste as plain text" in many applications and the global binding wins
+while installed. `-Hotkey "Ctrl+Alt+D"` changes it and `-Remove` uninstalls it.
 
 ### Access from another device
 
@@ -144,6 +171,14 @@ Common causes when it still does not connect:
 | Page loads, backend calls fail | `ALLOW_PRIVATE_NETWORK_ORIGINS` not set, so CORS rejects the origin |
 
 ### Choosing models
+
+`WHISPER_DEVICE` defaults to `auto`, which uses the GPU when CUDA reports one and the CPU
+otherwise, so the same checkout works on a machine with a card and on one without. Pin it
+to `cpu` or `cuda` only to override that. The pairing is then self-correcting in both
+directions: a compute type the device cannot run is downgraded to one it can
+(`config.py:_resolve_compute_type`), and a GPU load that fails anyway — missing CUDA
+libraries, a card too small — falls back to CPU at model construction rather than taking
+the server down (`stt.py`).
 
 `WHISPER_MODEL` is the accuracy lever, and it matters more than anything else in the
 pipeline. `tiny` is for development only — it produced every mishearing in the table
@@ -190,6 +225,68 @@ Device and compute type are validated against each other at startup: a GPU-only 
 type on a CPU device falls back to a supported one rather than failing at model load, so
 a `.env` written for this machine still works on a CPU-only one.
 
+## Browser extension
+
+`extension/` builds a Chrome/Edge extension that runs the whole pipeline **in the
+browser** — no Python, no server, no CUDA. Install it on a machine and it works there;
+there is nothing to reach over the network and no certificate to accept.
+
+```bash
+npm install
+npm run build:ext
+# chrome://extensions -> Developer mode -> Load unpacked -> extension/dist
+```
+
+`Ctrl+Shift+D` opens the panel (rebindable at `chrome://extensions/shortcuts`). Dictate,
+check the transcript, press **Insert into page** and the text goes into whatever field was
+last focused — an EMR text box, a form, anything the browser can reach.
+
+### CPU and GPU
+
+Whisper runs through transformers.js on **WebGPU where the device has it and the WASM CPU
+backend where it does not**. The panel probes for a real GPU adapter rather than trusting
+`navigator.gpu` to exist, and a WebGPU initialisation failure demotes the session to CPU
+permanently rather than retrying — a card that fails once will fail again, and retrying
+would stall every later dictation behind the same timeout.
+
+| Backend | Default model | First-run download |
+|---|---|---|
+| WebGPU | `small` | ~250 MB |
+| CPU (WASM) | `base` | ~85 MB |
+
+Models are pulled from Hugging Face on first use and cached by the browser; every run
+after that is offline. `turbo` (large-v3-turbo, ~800 MB) is selectable and is the closest
+the browser gets to the server's accuracy.
+
+### What it does *not* carry
+
+Be clear with anyone you hand this to — it is not the web app in a smaller box:
+
+- **No SOAP note generation.** That needs a 7B model, which will not run in a browser tab.
+  The extension produces the corrected transcript; the web app produces the note.
+- **No live draft pass.** One model at a time is all a browser can afford, so text appears
+  when you stop rather than as you speak.
+- **Lower recognition accuracy than the server.** The server runs large-v3 *and* primes the
+  decoder with all 495 drug names via `hotwords`; transformers.js exposes no hotword
+  biasing and cannot hold large-v3 comfortably. More of the work therefore falls on the
+  correction layer, and the doctor's review of the transcript matters more, not less.
+- **Chrome and Edge only**, version 116+. Extensions do not exist on iOS, and on Android
+  only Firefox and Kiwi support them.
+
+### The correction layer is the same code
+
+`extension/src/lib/` is a port of `server/corrector.py` and `server/vocab/`, not a
+simplification of it — same thresholds, same guards, same 495-drug dictionary compiled
+from the same source files by `scripts/build-vocab.mjs`. Adding a drug to
+`server/vocab/data/drugs.txt` and rebuilding reaches both.
+
+That equivalence is enforced rather than asserted. `extension/test/corrector.test.mjs` is
+`server/test_corrector.py` line for line, and the two implementations were diffed across
+2,981 probes — every drug name, mangled variants, Devanagari, whole sentences — producing
+byte-identical text, corrections, offsets, scores and confidence flags. A wrong correction
+silently swaps one real drug for another, so "close enough" is not a standard worth
+having here.
+
 ## Guards
 
 Everything below was added in response to a failing test or an observed failure, not
@@ -230,6 +327,9 @@ cd server
 venv\Scripts\python.exe test_corrector.py     # correction, incl. must-not-corrupt cases
 venv\Scripts\python.exe test_streaming.py     # LocalAgreement-2 commit policy
 venv\Scripts\python.exe test_note_builder.py  # fabrication detection
+venv\Scripts\python.exe test_app.py           # startup, HTTP surface, device resolution
+
+npm run test:ext                              # the JS port, against the Python suite
 ```
 
 The negative cases matter more than the positive ones. A missed correction leaves the
@@ -239,6 +339,8 @@ doctor's own words on screen; a wrong one silently substitutes a drug with no si
 
 Verified end to end: capture, streaming, transcription, correction, note generation, the
 API, and the WebSocket protocol — against synthesised speech and a real local LLM.
+The browser UI has been run against a live backend. GPU inference works: `large-v3` at
+`int8_float16` and the `small` draft model both load and run on an RTX 3050 Laptop (4 GB).
 
 Note generation on CPU with the 3B model measures ~6 s to load and 16–27 s per note; the
 7B is slower and is still the recommendation.
@@ -248,9 +350,9 @@ Not yet verified:
 - **Real human speech.** Testing used Windows SAPI audio, which is unnaturally clean.
 - **Hindi and Marathi audio.** The Devanagari correction path is unit-tested; Whisper
   actually transcribing Hindi or Marathi speech is not.
-- **The browser UI.** Built but never rendered — layout, mic permission and the
-  AudioWorklet in a real browser are untested.
-- **GPU inference.** The `cuda` path has never been exercised.
+- **The extension in a browser.** It builds clean and its correction layer is proven
+  identical to the server's, but the panel has not been loaded into Chrome — WebGPU model
+  load, microphone capture and insert-into-page are untested against a real page.
 
 ## Not present
 

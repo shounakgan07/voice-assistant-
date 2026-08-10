@@ -84,6 +84,34 @@ SAMPLE_RATE = 16_000
 # This is the only transcript allowed to reach the note builder.
 # --------------------------------------------------------------------------
 
+def _resolve_device(requested: str) -> str:
+    """Turn "auto" into the best device this machine actually has.
+
+    Without this the two failure modes are asymmetric but both bad: a .env
+    written for a GPU box silently crashes the model load on a CPU-only one
+    (stt.py catches it and degrades, but only after the first request pays the
+    cost), while a machine with a perfectly good card sits on the CPU default
+    forever because nobody edited a file.
+
+    get_cuda_device_count() is the honest test. It reports what the CUDA
+    runtime can see, so a driver present but the cuBLAS/cuDNN wheels missing
+    still counts as usable here — that case is caught later at model load,
+    where stt.py falls back to CPU. Probing cannot rule it out without actually
+    constructing a model, which is too expensive to do at import.
+    """
+    if requested != "auto":
+        return requested
+
+    try:
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "cuda"
+    except Exception:
+        pass
+    return "cpu"
+
+
 def _resolve_compute_type(device: str, requested: str) -> str:
     """Return a compute type the device can actually run.
 
@@ -119,7 +147,9 @@ def _resolve_compute_type(device: str, requested: str) -> str:
 
 
 WHISPER_MODEL = _env("WHISPER_MODEL", "small")
-WHISPER_DEVICE = _env("WHISPER_DEVICE", "cpu")
+# "auto" picks the GPU when there is one. The old default was a hard "cpu",
+# which meant the only way to use a card was to know to ask for it.
+WHISPER_DEVICE = _resolve_device(_env("WHISPER_DEVICE", "auto"))
 
 # int8 on CPU; int8_float16 on GPU because large-v3 in full float16 needs
 # ~4.7 GB and will not fit on a 4 GB card, whereas int8_float16 measured
@@ -146,7 +176,7 @@ FINAL_BEAM_SIZE = _env_int("FINAL_BEAM_SIZE", 5)
 
 DRAFT_ENABLED = _env_bool("DRAFT_ENABLED", True)
 DRAFT_MODEL = _env("WHISPER_DRAFT_MODEL", "base")
-DRAFT_DEVICE = _env("WHISPER_DRAFT_DEVICE", WHISPER_DEVICE)
+DRAFT_DEVICE = _resolve_device(_env("WHISPER_DRAFT_DEVICE", WHISPER_DEVICE))
 _DEFAULT_DRAFT_COMPUTE = "int8_float16" if DRAFT_DEVICE == "cuda" else "int8"
 DRAFT_COMPUTE_TYPE = _resolve_compute_type(
     DRAFT_DEVICE, _env("WHISPER_DRAFT_COMPUTE_TYPE", _DEFAULT_DRAFT_COMPUTE)
@@ -181,11 +211,13 @@ DEFAULT_LANGUAGE = _env("DEFAULT_LANGUAGE", "en")
 PIN_LANGUAGE_AFTER_DETECT = _env_bool("PIN_LANGUAGE_AFTER_DETECT", True)
 LANGUAGE_DETECT_WINDOW_S = _env_float("LANGUAGE_DETECT_WINDOW_S", 8.0)
 
-# The SOAP note renders in this language regardless of what was dictated.
-# English is the near-universal convention for Indian clinical records, and it
-# is what lets one English term dictionary carry the accuracy work for all
-# three input languages. Set NOTE_LANGUAGE=same to mirror the spoken language.
-NOTE_LANGUAGE = _env("NOTE_LANGUAGE", "en")
+# There is deliberately no NOTE_LANGUAGE setting. The note builder is
+# extractive — it sorts the doctor's own sentences into SOAP sections and
+# copies them across unchanged — and a translated sentence is not the sentence
+# that was said. Verbatim copying and note translation are mutually exclusive,
+# so a Hindi dictation yields a Hindi note. The option existed before the
+# builder became extractive and was left behind reporting a language nothing
+# read; removing it is better than shipping a switch that does nothing.
 
 
 # --------------------------------------------------------------------------
@@ -324,7 +356,8 @@ def summary() -> dict:
         "languages": {
             "supported": list(SUPPORTED_LANGUAGES),
             "default": DEFAULT_LANGUAGE,
-            "note_language": NOTE_LANGUAGE,
+            # No note_language: the note is extractive, so it is always in
+            # whatever language the doctor dictated.
             "pin_after_detect": PIN_LANGUAGE_AFTER_DETECT,
         },
         "llm": {"enabled": LLM_ENABLED, "backend": LLM_BACKEND, "model": llm_model_name()},

@@ -40,6 +40,10 @@ __pycache__/
 # Environment files
 .env
 .env.*
+# ...but the template is documentation, not configuration. Without this
+# negation the .env.* rule swallowed it and it was never committed, so a fresh
+# clone had nothing to copy despite the README saying to copy it.
+!.env.example
 
 # HuggingFace cache (if inside project)
 .cache/

@@ -67,6 +67,73 @@ with TestClient(main.app) as client:
           f"headers={dict(evil.headers)}")
 
 
+# --------------------------------------------------------------------------
+# Device resolution
+#
+# The same .env has to work on the GPU box it was written for and on a
+# colleague's laptop with no CUDA at all. These exercise both halves of that
+# without needing either machine: the probe is stubbed, because the real one
+# reports whatever card is in the machine running the suite.
+# --------------------------------------------------------------------------
+
+import types  # noqa: E402
+
+_real_ct = sys.modules.get("ctranslate2")
+
+
+def _with_cuda_count(count: int) -> str:
+    """Resolve "auto" as though the machine had `count` CUDA devices."""
+    stub = types.ModuleType("ctranslate2")
+    stub.get_cuda_device_count = lambda: count
+    sys.modules["ctranslate2"] = stub
+    try:
+        return config._resolve_device("auto")
+    finally:
+        if _real_ct is not None:
+            sys.modules["ctranslate2"] = _real_ct
+        else:
+            del sys.modules["ctranslate2"]
+
+
+check("auto picks cuda when a device is present", _with_cuda_count(1) == "cuda",
+      f"got {_with_cuda_count(1)}")
+check("auto picks cpu when none is present", _with_cuda_count(0) == "cpu",
+      f"got {_with_cuda_count(0)}")
+
+# An explicit device is never overridden — auto-detection is a default, not a
+# policy. A developer forcing cpu on a GPU box must get cpu.
+check("explicit cpu is respected", config._resolve_device("cpu") == "cpu")
+check("explicit cuda is respected", config._resolve_device("cuda") == "cuda")
+
+
+def _without_ctranslate2() -> str:
+    """ctranslate2 missing entirely — the probe must not take the server down."""
+    sys.modules["ctranslate2"] = None  # import raises ImportError
+    try:
+        return config._resolve_device("auto")
+    finally:
+        if _real_ct is not None:
+            sys.modules["ctranslate2"] = _real_ct
+        else:
+            del sys.modules["ctranslate2"]
+
+
+check("auto degrades to cpu when ctranslate2 is unavailable",
+      _without_ctranslate2() == "cpu", f"got {_without_ctranslate2()}")
+
+# Whatever the device resolved to, the compute type must be one it can run.
+# This is the pairing that used to fail at model construction.
+import ctranslate2 as _ct  # noqa: E402
+
+for _dev, _ctype in (
+    (config.WHISPER_DEVICE, config.WHISPER_COMPUTE_TYPE),
+    (config.DRAFT_DEVICE, config.DRAFT_COMPUTE_TYPE),
+):
+    check(f"{_ctype} is supported on {_dev}",
+          _ctype in _ct.get_supported_compute_types(_dev),
+          f"supported={sorted(_ct.get_supported_compute_types(_dev))}")
+
+
 if __name__ == "__main__":
     failures = [r for r in _results if not r[0]]
     for ok, name, detail in _results:
