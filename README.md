@@ -256,17 +256,33 @@ it on the other machine and Load unpacked from the extracted folder. The zip is 
 Chrome cannot install a `.zip` or an unsigned `.crx` directly, so the folder is the unit
 of installation either way.
 
-### Using it
+### Keys
 
-`Ctrl+Shift+D` opens the panel, or click the toolbar icon. Rebind at
-`chrome://extensions/shortcuts`.
+| Key | Does |
+|---|---|
+| `Ctrl+Shift+T` | open the panel **and start recording** |
+| `Ctrl+Shift+D` | open the panel without recording |
+| `Space` | pause / resume |
+
+Rebind any of them at `chrome://extensions/shortcuts`.
+
+`Ctrl+Shift+T` is Chrome's own "reopen closed tab". The extension takes it while
+installed, and some Chrome builds refuse to hand it over at all — if nothing happens when
+you press it, that is why, and the shortcuts page is where to pick another.
+
+**Space is scoped, not global.** It pauses only while a dictation is running *and* focus
+is not in a text box, a button or a link. It has to be: the flow asks the doctor to click
+into the field they want the note in, so a global space-grab would break typing on every
+page in the browser. Inside a text field, space is still a space.
+
+### Using it
 
 1. **Click into the text field you want the note to land in** — the extension remembers
    the last field you focused, because focus leaves the page the moment you click Stop.
 2. Press **Start dictation** and allow the microphone when Chrome asks. The prompt appears
    once, for the extension itself.
-3. Speak. Text appears as you go, a sentence or two behind. **Pause** stops the microphone
-   without ending the note; **Resume** continues the same one.
+3. Speak. Text appears as you go, a sentence or two behind. **Space** or the **Pause**
+   button stops the microphone without ending the note; either continues it again.
 4. Press **Stop**, check the transcript and the correction list, edit anything wrong, then
    press **Insert into page**.
 

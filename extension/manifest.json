@@ -55,12 +55,19 @@
   ],
 
   "commands": {
+    "start-dictation": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+T",
+        "mac": "Command+Shift+T"
+      },
+      "description": "Open Clinical Dictation and start recording"
+    },
     "open-dictation": {
       "suggested_key": {
         "default": "Ctrl+Shift+D",
         "mac": "Command+Shift+D"
       },
-      "description": "Open Clinical Dictation"
+      "description": "Open Clinical Dictation without recording"
     }
   },
 

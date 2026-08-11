@@ -15,18 +15,74 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
 })
 
-// The keyboard shortcut. A command handler counts as a user gesture, which is
+/**
+ * Whether a dictation is currently running.
+ *
+ * Held here rather than only in the panel because the content scripts need it
+ * synchronously: the spacebar handler has to decide whether to preventDefault
+ * in the same tick as the keypress, and an async round-trip to ask would be
+ * too late to stop the page scrolling. The worker pushes this to every tab on
+ * change so each one can answer locally.
+ */
+let dictationActive = false
+
+async function broadcastState() {
+  const tabs = await chrome.tabs.query({})
+  await Promise.all(tabs.map((tab) =>
+    tab.id === undefined
+      ? null
+      // Tabs with no content script (chrome://, the Web Store, tabs loaded
+      // before install) reject. That is expected, not an error.
+      : chrome.tabs.sendMessage(tab.id, { type: 'DICTATION_STATE', active: dictationActive })
+        .catch(() => {}),
+  ))
+}
+
+/**
+ * Notice when the panel goes away.
+ *
+ * Closing the panel mid-dictation destroys its document and the recorder with
+ * it, but nothing would have told the pages that. They would go on swallowing
+ * the spacebar for the rest of the session, on every tab, with no dictation
+ * running and no way for the doctor to work out why space had stopped working.
+ * A port is the only reliable close signal an extension page has.
+ */
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'panel') return
+  port.onDisconnect.addListener(() => {
+    if (!dictationActive) return
+    dictationActive = false
+    broadcastState()
+  })
+})
+
+// The keyboard shortcuts. A command handler counts as a user gesture, which is
 // what lets sidePanel.open() succeed here but not from a timer or a message.
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== 'open-dictation') return
+  if (command !== 'open-dictation' && command !== 'start-dictation') return
+
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab) return
+
+  // Set before opening, not after. The panel reads this as it boots, and a
+  // panel that is already open is told directly below — between them both
+  // cases are covered without the panel having to poll.
+  if (command === 'start-dictation') {
+    await chrome.storage.session.set({ autoStart: true })
+  }
+
   try {
     await chrome.sidePanel.open({ tabId: tab.id })
   } catch (err) {
     // Chrome rejects the open on pages the extension cannot attach to
     // (chrome://, the Web Store). Nothing useful to do but say so.
     console.warn('could not open side panel:', err)
+  }
+
+  if (command === 'start-dictation') {
+    // Reaches a panel that was already open. Fails harmlessly when the panel
+    // is still booting, because that path uses the storage flag instead.
+    chrome.runtime.sendMessage({ type: 'START_DICTATION' }).catch(() => {})
   }
 })
 
@@ -61,6 +117,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     return undefined
   }
+
+  // The panel telling us whether it is recording, so the pages can decide
+  // whether the spacebar belongs to them or to us.
+  if (msg?.type === 'DICTATION_STATE') {
+    dictationActive = Boolean(msg.active)
+    broadcastState()
+    return undefined
+  }
+
+  // A content script asking on load — it may have been injected after the
+  // last broadcast went out.
+  if (msg?.type === 'GET_DICTATION_STATE') {
+    sendResponse({ active: dictationActive })
+    return undefined
+  }
+
+  // Spacebar pressed on the page. Deliberately not relayed: a content script's
+  // runtime.sendMessage is delivered to every extension context, so the panel
+  // has already received this one directly. Relaying it would toggle pause
+  // twice and cancel itself out.
+  if (msg?.type === 'TOGGLE_PAUSE') return undefined
 
   if (msg?.type !== 'INSERT_TEXT') return undefined
 

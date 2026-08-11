@@ -19,6 +19,19 @@
 
 let lastEditable = null
 
+/**
+ * Whether a dictation is running, mirrored from the service worker.
+ *
+ * Kept as a local boolean because the spacebar handler must decide whether to
+ * swallow the key in the same tick as the keypress — asking the worker would
+ * resolve a turn too late, after the page had already scrolled.
+ */
+let dictationActive = false
+
+chrome.runtime.sendMessage({ type: 'GET_DICTATION_STATE' })
+  .then((r) => { dictationActive = Boolean(r?.active) })
+  .catch(() => {})
+
 function isEditable(el) {
   if (!el || el.disabled || el.readOnly) return false
   const tag = el.tagName
@@ -39,6 +52,39 @@ document.addEventListener(
     lastEditable = el
     // Tell the worker this frame owns the caret now.
     chrome.runtime.sendMessage({ type: 'FOCUS_CHANGED' }).catch(() => {})
+  },
+  true,
+)
+
+/**
+ * Spacebar pauses and resumes, but only when the key is not wanted elsewhere.
+ *
+ * A global space-grab is not acceptable here. The whole flow asks the doctor to
+ * click into a text field before dictating, so the most likely place their
+ * focus sits is somewhere a space means "space". The key is therefore taken
+ * only when a dictation is actually running *and* focus is not in anything
+ * editable — in practice, after clicking on the page background or in the
+ * panel. Anywhere else it behaves exactly as it always did.
+ *
+ * keydown rather than keyup, and preventDefault, because space scrolls the page
+ * by default and a page jumping mid-dictation is its own kind of broken.
+ */
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (!dictationActive) return
+    if (event.code !== 'Space' && event.key !== ' ') return
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (event.repeat) return
+
+    const target = event.target
+    if (isEditable(target)) return
+    // A button or a link with focus treats space as "activate". Taking it
+    // would break the page's own controls.
+    if (target?.closest?.('button, a, [role="button"], select, [tabindex]')) return
+
+    event.preventDefault()
+    chrome.runtime.sendMessage({ type: 'TOGGLE_PAUSE' }).catch(() => {})
   },
   true,
 )
@@ -111,6 +157,11 @@ function describe(el) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'DICTATION_STATE') {
+    dictationActive = Boolean(msg.active)
+    return undefined
+  }
+
   if (msg?.type !== 'INSERT_TEXT') return undefined
 
   // isConnected guards the single-page-app case: the doctor's field can be

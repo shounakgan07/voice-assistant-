@@ -194,6 +194,24 @@ select {
 }
 .hint.error { color: var(--danger); }
 
+.keys {
+  margin: 5px 0 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 4px;
+  font: inherit;
+  font-size: 9px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+
 /* -- result ------------------------------------------------------------- */
 
 .result { margin-top: 12px; }

@@ -29,6 +29,11 @@ import { MODELS, DEFAULT_MODEL, detectWebGPU, setRuntimePaths, transcribe, warmu
 
 setRuntimePaths(chrome.runtime.getURL('ort/'))
 
+// A port whose only job is to die with this document, so the worker can tell
+// the pages to stop treating the spacebar as ours when the panel is closed
+// mid-dictation. Nothing is ever sent over it.
+chrome.runtime.connect({ name: 'panel' })
+
 const el = (id) => document.getElementById(id)
 const ui = {
   backend: el('backend'),
@@ -173,9 +178,9 @@ function updateWorkingHint() {
       ? `Listening… (${pending} chunk${pending > 1 ? 's' : ''} transcribing)`
       : `Finishing ${pending} chunk${pending > 1 ? 's' : ''}…`
   } else if (state === 'recording') {
-    ui.hint.textContent = 'Listening… speak naturally, pauses are fine.'
+    ui.hint.textContent = 'Listening… speak naturally. Space pauses.'
   } else if (state === 'paused') {
-    ui.hint.textContent = 'Paused. Press Resume to continue the same note.'
+    ui.hint.textContent = 'Paused. Space or Resume continues the same note.'
   }
 }
 
@@ -236,6 +241,18 @@ function renderCorrections(result) {
 // Recording
 // --------------------------------------------------------------------------
 
+/**
+ * Tell the worker whether we are recording, so pages know whether the spacebar
+ * is ours. Sent on every transition rather than polled, because the content
+ * scripts need the answer synchronously when the key is pressed.
+ */
+function publishState() {
+  chrome.runtime.sendMessage({
+    type: 'DICTATION_STATE',
+    active: state === 'recording' || state === 'paused',
+  }).catch(() => {})
+}
+
 function setControls() {
   const recording = state === 'recording' || state === 'paused'
   ui.record.classList.toggle('on', recording)
@@ -273,6 +290,7 @@ async function start() {
 
   state = 'recording'
   setControls()
+  publishState()
   updateWorkingHint()
 }
 
@@ -298,6 +316,7 @@ async function stop() {
 
   await recorder.stop() // flushes the tail into the queue
   recorder = null
+  publishState()
 
   updateWorkingHint()
   await queue // drain
@@ -365,4 +384,56 @@ ui.insert.addEventListener('click', insertIntoPage)
 ui.copy.addEventListener('click', copyText)
 ui.clear.addEventListener('click', clearAll)
 
-init()
+// --------------------------------------------------------------------------
+// Keyboard
+// --------------------------------------------------------------------------
+
+/**
+ * Spacebar pauses and resumes while the panel has focus.
+ *
+ * Excluded inside the transcript box and on the buttons, where space already
+ * means something — typing a space and activating the focused control. The
+ * page-side half of this lives in the content script, which applies the same
+ * rule to whatever the doctor has focused over there.
+ */
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'Space' && event.key !== ' ') return
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return
+
+  const target = event.target
+  if (target === ui.transcript || target instanceof HTMLButtonElement ||
+      target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLInputElement) {
+    return
+  }
+  if (state !== 'recording' && state !== 'paused') return
+
+  event.preventDefault()
+  togglePause()
+})
+
+// Spacebar relayed from a page, and the start command from the toolbar hotkey.
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'TOGGLE_PAUSE') {
+    if (state === 'recording' || state === 'paused') togglePause()
+  } else if (msg?.type === 'START_DICTATION') {
+    if (state === 'idle') start()
+  }
+})
+
+/**
+ * Start immediately when opened with the record hotkey.
+ *
+ * The flag is consumed rather than read, so reopening the panel later by hand
+ * does not surprise the doctor by recording unasked. It exists because a panel
+ * that is still booting cannot receive the message the worker sends for the
+ * already-open case.
+ */
+async function consumeAutoStart() {
+  const { autoStart } = await chrome.storage.session.get('autoStart')
+  if (!autoStart) return
+  await chrome.storage.session.remove('autoStart')
+  if (state === 'idle') start()
+}
+
+init().then(consumeAutoStart)
