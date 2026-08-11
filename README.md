@@ -260,20 +260,25 @@ of installation either way.
 
 | Key | Does |
 |---|---|
-| `Ctrl+Shift+T` | open the panel **and start recording** |
+| `Alt+S` | open the panel **and start recording** |
 | `Ctrl+Shift+D` | open the panel without recording |
 | `Space` | pause / resume |
+| `Enter` | stop |
 
-Rebind any of them at `chrome://extensions/shortcuts`.
+Rebind the first two at `chrome://extensions/shortcuts`.
 
-`Ctrl+Shift+T` is Chrome's own "reopen closed tab". The extension takes it while
-installed, and some Chrome builds refuse to hand it over at all — if nothing happens when
-you press it, that is why, and the shortcuts page is where to pick another.
+`Alt+S` rather than something with Ctrl+Shift because Chrome keeps most of that space for
+itself — `Ctrl+Shift+T` was tried and Chrome reopened a closed tab instead, which it will
+always do; the browser wins that one and an extension cannot take it.
 
-**Space is scoped, not global.** It pauses only while a dictation is running *and* focus
-is not in a text box, a button or a link. It has to be: the flow asks the doctor to click
-into the field they want the note in, so a global space-grab would break typing on every
-page in the browser. Inside a text field, space is still a space.
+**Space and Enter are scoped, not global.** They act only while a dictation is running
+*and* focus is not in a text box, a button or a link. They have to be: the flow asks the
+doctor to click into the field they want the note in, and space and Enter are the two most
+overloaded keys on the keyboard — taking them outright would break typing and form
+submission on every page in the browser. Inside a text field, space is a space and Enter
+is a newline. The rule lives in one file, `extension/src/lib/keys.js`, shared by the panel
+and the content script so the two cannot drift, and it is tested — a mistake there does
+not break dictation, it breaks typing everywhere, which nobody would trace back here.
 
 ### Using it
 
@@ -283,8 +288,8 @@ page in the browser. Inside a text field, space is still a space.
    once, for the extension itself.
 3. Speak. Text appears as you go, a sentence or two behind. **Space** or the **Pause**
    button stops the microphone without ending the note; either continues it again.
-4. Press **Stop**, check the transcript and the correction list, edit anything wrong, then
-   press **Insert into page**.
+4. Press **Enter** or the **Stop** button, check the transcript and the correction list,
+   edit anything wrong, then press **Insert into page**.
 
 Editing the transcript box takes ownership of it: later text stops overwriting what you
 typed. A review step that silently reverted a doctor's own correction would be worse than

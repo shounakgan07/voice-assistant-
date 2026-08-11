@@ -8,7 +8,7 @@
     "dev:network": "vite --host 0.0.0.0",
     "build": "vite build",
     "build:ext": "node extension/scripts/build.mjs",
-    "test:ext": "node extension/test/corrector.test.mjs && node extension/test/segmenter.test.mjs",
+    "test:ext": "node extension/test/corrector.test.mjs && node extension/test/segmenter.test.mjs && node extension/test/keys.test.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "cert": "python server/make_cert.py"

@@ -57,8 +57,8 @@
   "commands": {
     "start-dictation": {
       "suggested_key": {
-        "default": "Ctrl+Shift+T",
-        "mac": "Command+Shift+T"
+        "default": "Alt+S",
+        "mac": "Alt+S"
       },
       "description": "Open Clinical Dictation and start recording"
     },

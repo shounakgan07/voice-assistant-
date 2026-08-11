@@ -24,6 +24,7 @@
  */
 
 import { correct } from '../lib/corrector.js'
+import { dictationKey } from '../lib/keys.js'
 import { Recorder } from '../lib/recorder.js'
 import { MODELS, DEFAULT_MODEL, detectWebGPU, setRuntimePaths, transcribe, warmup } from '../lib/asr.js'
 
@@ -178,9 +179,9 @@ function updateWorkingHint() {
       ? `Listening… (${pending} chunk${pending > 1 ? 's' : ''} transcribing)`
       : `Finishing ${pending} chunk${pending > 1 ? 's' : ''}…`
   } else if (state === 'recording') {
-    ui.hint.textContent = 'Listening… speak naturally. Space pauses.'
+    ui.hint.textContent = 'Listening… Space pauses, Enter stops.'
   } else if (state === 'paused') {
-    ui.hint.textContent = 'Paused. Space or Resume continues the same note.'
+    ui.hint.textContent = 'Paused. Space continues, Enter stops.'
   }
 }
 
@@ -389,33 +390,29 @@ ui.clear.addEventListener('click', clearAll)
 // --------------------------------------------------------------------------
 
 /**
- * Spacebar pauses and resumes while the panel has focus.
+ * Space pauses and Enter stops while the panel has focus.
  *
- * Excluded inside the transcript box and on the buttons, where space already
- * means something — typing a space and activating the focused control. The
- * page-side half of this lives in the content script, which applies the same
- * rule to whatever the doctor has focused over there.
+ * Shares its rule with the content script via lib/keys.js — the transcript box
+ * and the buttons are excluded, because there space and Enter already mean
+ * typing and activating.
  */
 document.addEventListener('keydown', (event) => {
-  if (event.code !== 'Space' && event.key !== ' ') return
-  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return
-
-  const target = event.target
-  if (target === ui.transcript || target instanceof HTMLButtonElement ||
-      target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLInputElement) {
-    return
-  }
   if (state !== 'recording' && state !== 'paused') return
 
+  const action = dictationKey(event)
+  if (!action) return
+
   event.preventDefault()
-  togglePause()
+  if (action === 'stop') stop()
+  else togglePause()
 })
 
-// Spacebar relayed from a page, and the start command from the toolbar hotkey.
+// Keys relayed from a page, and the start command from the toolbar hotkey.
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'TOGGLE_PAUSE') {
     if (state === 'recording' || state === 'paused') togglePause()
+  } else if (msg?.type === 'STOP_DICTATION') {
+    if (state === 'recording' || state === 'paused') stop()
   } else if (msg?.type === 'START_DICTATION') {
     if (state === 'idle') start()
   }

@@ -133,11 +133,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return undefined
   }
 
-  // Spacebar pressed on the page. Deliberately not relayed: a content script's
-  // runtime.sendMessage is delivered to every extension context, so the panel
-  // has already received this one directly. Relaying it would toggle pause
+  // Space or Enter pressed on the page. Deliberately not relayed: a content
+  // script's runtime.sendMessage is delivered to every extension context, so
+  // the panel has already received these directly. Relaying would toggle pause
   // twice and cancel itself out.
-  if (msg?.type === 'TOGGLE_PAUSE') return undefined
+  if (msg?.type === 'TOGGLE_PAUSE' || msg?.type === 'STOP_DICTATION') return undefined
 
   if (msg?.type !== 'INSERT_TEXT') return undefined
 

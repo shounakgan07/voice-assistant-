@@ -17,6 +17,8 @@
  * to that frame specifically.
  */
 
+import { dictationKey } from '../lib/keys.js'
+
 let lastEditable = null
 
 /**
@@ -57,14 +59,10 @@ document.addEventListener(
 )
 
 /**
- * Spacebar pauses and resumes, but only when the key is not wanted elsewhere.
+ * Space pauses, Enter stops — but only when the key is not wanted elsewhere.
  *
- * A global space-grab is not acceptable here. The whole flow asks the doctor to
- * click into a text field before dictating, so the most likely place their
- * focus sits is somewhere a space means "space". The key is therefore taken
- * only when a dictation is actually running *and* focus is not in anything
- * editable — in practice, after clicking on the page background or in the
- * panel. Anywhere else it behaves exactly as it always did.
+ * The rule lives in lib/keys.js so the panel applies exactly the same one. See
+ * that file for why these keys cannot simply be taken.
  *
  * keydown rather than keyup, and preventDefault, because space scrolls the page
  * by default and a page jumping mid-dictation is its own kind of broken.
@@ -73,18 +71,14 @@ document.addEventListener(
   'keydown',
   (event) => {
     if (!dictationActive) return
-    if (event.code !== 'Space' && event.key !== ' ') return
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    if (event.repeat) return
 
-    const target = event.target
-    if (isEditable(target)) return
-    // A button or a link with focus treats space as "activate". Taking it
-    // would break the page's own controls.
-    if (target?.closest?.('button, a, [role="button"], select, [tabindex]')) return
+    const action = dictationKey(event)
+    if (!action) return
 
     event.preventDefault()
-    chrome.runtime.sendMessage({ type: 'TOGGLE_PAUSE' }).catch(() => {})
+    chrome.runtime.sendMessage({
+      type: action === 'stop' ? 'STOP_DICTATION' : 'TOGGLE_PAUSE',
+    }).catch(() => {})
   },
   true,
 )
