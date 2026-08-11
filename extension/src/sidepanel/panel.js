@@ -9,28 +9,51 @@
  * Everything here runs in the panel's own document: Whisper cannot live in the
  * service worker (killed when idle, no WebGPU) and must not live in a content
  * script (a fresh model load per page).
+ *
+ * ## The latency design
+ *
+ * Transcription overlaps speech. The recorder cuts the audio at pauses and
+ * hands over each segment as it completes; those are transcribed one at a time
+ * in a queue while the doctor keeps talking, and the text appears as it lands.
+ * By the time Stop is pressed, everything but the final segment is already
+ * done, so the wait at the end is one segment rather than the whole recording.
+ *
+ * The queue is strictly sequential. Two concurrent calls into the same
+ * transcriber would interleave badly, and on WebGPU they contend for the same
+ * device — running them one after another is both correct and no slower.
  */
 
 import { correct } from '../lib/corrector.js'
 import { Recorder } from '../lib/recorder.js'
-import { MODELS, DEFAULT_MODEL, detectWebGPU, loadTranscriber, setRuntimePaths, transcribe } from '../lib/asr.js'
+import { MODELS, DEFAULT_MODEL, detectWebGPU, setRuntimePaths, transcribe, warmup } from '../lib/asr.js'
 
 setRuntimePaths(chrome.runtime.getURL('ort/'))
 
 const el = (id) => document.getElementById(id)
 const ui = {
-  backend: el('backend'), model: el('model'), language: el('language'),
+  backend: el('backend'),
   progress: el('progress'), progressFill: el('progress-fill'), progressLabel: el('progress-label'),
-  record: el('record'), recordLabel: el('record-label'), level: el('level'), hint: el('hint'),
+  record: el('record'), recordLabel: el('record-label'), pause: el('pause'),
+  level: el('level'), hint: el('hint'),
   result: el('result'), transcript: el('transcript'),
   corrections: el('corrections'), correctionsHead: el('corrections-head'), correctionsList: el('corrections-list'),
-  insert: el('insert'), copy: el('copy'), status: el('status'),
+  insert: el('insert'), copy: el('copy'), clear: el('clear'), status: el('status'),
+  model: el('model'), language: el('language'), modelNote: el('model-note'),
 }
 
 let recorder = null
-let recording = false
-let busy = false
+let state = 'idle' // idle | recording | paused | finishing
 let device = 'wasm'
+
+/** Raw Whisper output per segment, in order. Corrections are derived, never stored. */
+let rawSegments = []
+/** Set once the doctor edits the box, after which we stop overwriting it. */
+let transcriptDirty = false
+
+// Sequential transcription queue.
+let queue = Promise.resolve()
+let pending = 0
+let lastRealtimeFactor = null
 
 // --------------------------------------------------------------------------
 // Setup
@@ -41,24 +64,57 @@ async function init() {
   device = hasGPU ? 'webgpu' : 'wasm'
 
   const stored = await chrome.storage.local.get(['model', 'language'])
-  const defaultModel = stored.model || DEFAULT_MODEL[device]
+  const chosen = stored.model && MODELS[stored.model] ? stored.model : DEFAULT_MODEL[device]
 
   for (const [key, meta] of Object.entries(MODELS)) {
     const option = document.createElement('option')
     option.value = key
-    option.textContent = `${key} (${meta.size}) — ${meta.note}`
-    if (key === defaultModel) option.selected = true
+    option.textContent = `${meta.label} — ${meta.size}`
+    if (key === chosen) option.selected = true
     ui.model.append(option)
   }
   if (stored.language !== undefined) ui.language.value = stored.language
+  showModelNote()
 
-  ui.backend.textContent = hasGPU
-    ? 'WebGPU — using the graphics card'
-    : 'CPU — no WebGPU on this device, transcription will be slower'
-  ui.backend.classList.toggle('cpu', !hasGPU)
-
-  ui.model.addEventListener('change', () => chrome.storage.local.set({ model: ui.model.value }))
+  ui.model.addEventListener('change', async () => {
+    await chrome.storage.local.set({ model: ui.model.value })
+    showModelNote()
+    // Load the new model now rather than at the end of the next dictation.
+    warmModel()
+  })
   ui.language.addEventListener('change', () => chrome.storage.local.set({ language: ui.language.value }))
+
+  setBackendLine(hasGPU ? 'WebGPU' : 'CPU', hasGPU ? null : 'no WebGPU here — slower')
+  warmModel()
+}
+
+function showModelNote() {
+  ui.modelNote.textContent = MODELS[ui.model.value]?.note ?? ''
+}
+
+function setBackendLine(name, detail) {
+  ui.backend.textContent = detail ? `${name} · ${detail}` : name
+  ui.backend.classList.toggle('cpu', name !== 'WebGPU')
+}
+
+/**
+ * Load the model in the background so the first dictation does not pay for it.
+ * Failures are deliberately quiet: the same load is retried at transcription
+ * time, where there is a real error surface to report into.
+ */
+async function warmModel() {
+  try {
+    ui.hint.textContent = 'Preparing the model…'
+    const { device: used, modelKey } = await warmup({ model: ui.model.value, onProgress })
+    device = used
+    setBackendLine(used === 'webgpu' ? 'WebGPU' : 'CPU', `${MODELS[modelKey]?.label ?? modelKey} ready`)
+    ui.progress.hidden = true
+    if (state === 'idle') ui.hint.textContent = 'Click a text field on the page, then start.'
+  } catch (err) {
+    console.warn('warmup failed, will retry on first use:', err)
+    ui.progress.hidden = true
+    if (state === 'idle') ui.hint.textContent = 'Click a text field on the page, then start.'
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -74,115 +130,78 @@ function onProgress(event) {
     const mean = values.reduce((a, b) => a + b, 0) / values.length
     ui.progress.hidden = false
     ui.progressFill.style.width = `${mean.toFixed(1)}%`
-    ui.progressLabel.textContent = `downloading model — ${mean.toFixed(0)}%  (first run only, then it is cached)`
-  } else if (event.status === 'ready' || event.status === 'done') {
-    if (fileProgress.size && [...fileProgress.values()].every((v) => v >= 99.5)) {
-      ui.progress.hidden = true
+    ui.progressLabel.textContent = `downloading model — ${mean.toFixed(0)}% (first run only, then cached)`
+  }
+}
+
+// --------------------------------------------------------------------------
+// Transcription queue
+// --------------------------------------------------------------------------
+
+function enqueue(segment) {
+  pending += 1
+  updateWorkingHint()
+
+  queue = queue.then(async () => {
+    try {
+      const result = await transcribe(segment.samples, { language: ui.language.value || null, onProgress })
+      lastRealtimeFactor = result.realtimeFactor
+      if (result.text) {
+        rawSegments[segment.index] = result.text
+        render()
+      }
+      setBackendLine(
+        result.device === 'webgpu' ? 'WebGPU' : 'CPU',
+        `${result.realtimeFactor.toFixed(1)}× realtime`,
+      )
+    } catch (err) {
+      console.error('segment failed:', err)
+      ui.hint.classList.add('error')
+      ui.hint.textContent = `Transcription failed: ${err?.message || err}`
+    } finally {
+      pending -= 1
+      updateWorkingHint()
     }
-  }
-}
-
-// --------------------------------------------------------------------------
-// Recording
-// --------------------------------------------------------------------------
-
-function setRecordingUI(on) {
-  ui.record.classList.toggle('on', on)
-  ui.recordLabel.textContent = on ? 'Stop and transcribe' : 'Start dictation'
-  ui.record.disabled = false
-}
-
-async function startRecording() {
-  ui.status.textContent = ''
-  ui.result.hidden = true
-
-  recorder = new Recorder({
-    workletUrl: chrome.runtime.getURL('pcm-worklet.js'),
-    onLevel: (rms) => {
-      // Loudness is logarithmic; a linear bar sits near zero for normal speech.
-      const pct = Math.min(100, Math.round(Math.sqrt(rms) * 180))
-      ui.level.style.width = `${pct}%`
-    },
   })
-
-  try {
-    await recorder.start()
-  } catch (err) {
-    recorder = null
-    ui.hint.textContent =
-      err?.name === 'NotAllowedError'
-        ? 'Microphone blocked. Allow it for this extension in Chrome’s site settings.'
-        : `Could not open the microphone: ${err?.message || err}`
-    ui.hint.classList.add('error')
-    return
-  }
-
-  recording = true
-  setRecordingUI(true)
-  ui.hint.classList.remove('error')
-  ui.hint.textContent = 'Listening… speak the prescription, then stop.'
+  return queue
 }
 
-async function stopRecording() {
-  if (!recorder) return
-  recording = false
-  busy = true
-  ui.record.disabled = true
-  ui.level.style.width = '0%'
-
-  const samples = await recorder.stop()
-  recorder = null
-
-  if (samples.length < 16000 * 0.4) {
-    ui.hint.textContent = 'Too short to transcribe — hold the button and speak.'
-    busy = false
-    setRecordingUI(false)
-    return
-  }
-
-  ui.recordLabel.textContent = 'Transcribing…'
-  ui.hint.textContent = `${samples.length / 16000 | 0} s of audio — running Whisper on ${device === 'webgpu' ? 'the GPU' : 'the CPU'}.`
-
-  try {
-    // Honour the model picker before transcribing, so a change takes effect on
-    // the next dictation rather than the one after.
-    await loadTranscriber({ model: ui.model.value, device: 'auto', onProgress })
-
-    const started = performance.now()
-    const { text, device: used, modelKey } = await transcribe(samples, {
-      language: ui.language.value || null,
-      onProgress,
-    })
-    const seconds = ((performance.now() - started) / 1000).toFixed(1)
-
-    device = used
-    ui.backend.textContent = `${used === 'webgpu' ? 'WebGPU' : 'CPU'} · ${modelKey} · ${seconds}s`
-    ui.backend.classList.toggle('cpu', used !== 'webgpu')
-
-    showResult(text)
-  } catch (err) {
-    console.error(err)
-    ui.hint.classList.add('error')
-    ui.hint.textContent = `Transcription failed: ${err?.message || err}`
-  } finally {
-    busy = false
-    ui.progress.hidden = true
-    setRecordingUI(false)
+function updateWorkingHint() {
+  if (ui.hint.classList.contains('error')) return
+  if (pending > 0) {
+    ui.hint.textContent = state === 'recording'
+      ? `Listening… (${pending} chunk${pending > 1 ? 's' : ''} transcribing)`
+      : `Finishing ${pending} chunk${pending > 1 ? 's' : ''}…`
+  } else if (state === 'recording') {
+    ui.hint.textContent = 'Listening… speak naturally, pauses are fine.'
+  } else if (state === 'paused') {
+    ui.hint.textContent = 'Paused. Press Resume to continue the same note.'
   }
 }
 
 // --------------------------------------------------------------------------
-// Result
+// Rendering
 // --------------------------------------------------------------------------
 
-function showResult(rawText) {
-  const result = correct(rawText)
+function render() {
+  const raw = rawSegments.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+  if (!raw) return
 
-  ui.transcript.value = result.text
+  const result = correct(raw)
   ui.result.hidden = false
-  ui.hint.textContent = 'Check the text, then insert it.'
-  ui.hint.classList.remove('error')
 
+  // Never clobber the doctor's own edit. Once they have touched the box it is
+  // theirs; later segments would otherwise silently revert a correction they
+  // just made by hand, which is the one thing a review step must never do.
+  if (!transcriptDirty) {
+    ui.transcript.value = result.text
+    ui.transcript.scrollTop = ui.transcript.scrollHeight
+  }
+
+  renderCorrections(result)
+}
+
+function renderCorrections(result) {
   ui.correctionsList.replaceChildren()
   const notable = result.corrections.filter((c) => c.kind === 'phonetic' || c.kind === 'alias' || !c.confident)
 
@@ -192,10 +211,9 @@ function showResult(rawText) {
   }
 
   ui.corrections.hidden = false
-  ui.correctionsHead.textContent =
-    result.needsReviewCount > 0
-      ? `${notable.length} correction${notable.length > 1 ? 's' : ''} — ${result.needsReviewCount} need${result.needsReviewCount > 1 ? '' : 's'} your check`
-      : `${notable.length} correction${notable.length > 1 ? 's' : ''} applied`
+  ui.correctionsHead.textContent = result.needsReviewCount > 0
+    ? `${notable.length} correction${notable.length > 1 ? 's' : ''} — ${result.needsReviewCount} to check`
+    : `${notable.length} correction${notable.length > 1 ? 's' : ''} applied`
 
   for (const c of notable) {
     const li = document.createElement('li')
@@ -213,6 +231,91 @@ function showResult(rawText) {
     ui.correctionsList.append(li)
   }
 }
+
+// --------------------------------------------------------------------------
+// Recording
+// --------------------------------------------------------------------------
+
+function setControls() {
+  const recording = state === 'recording' || state === 'paused'
+  ui.record.classList.toggle('on', recording)
+  ui.recordLabel.textContent = state === 'finishing'
+    ? 'Finishing…'
+    : recording ? 'Stop' : 'Start dictation'
+  ui.record.disabled = state === 'finishing'
+  ui.pause.hidden = !recording
+  ui.pause.textContent = state === 'paused' ? 'Resume' : 'Pause'
+}
+
+async function start() {
+  ui.status.textContent = ''
+  ui.hint.classList.remove('error')
+
+  recorder = new Recorder({
+    workletUrl: chrome.runtime.getURL('pcm-worklet.js'),
+    onLevel: (rms) => {
+      // Loudness is logarithmic; a linear bar sits near zero for normal speech.
+      ui.level.style.width = `${Math.min(100, Math.round(Math.sqrt(rms) * 180))}%`
+    },
+    onSegment: enqueue,
+  })
+
+  try {
+    await recorder.start()
+  } catch (err) {
+    recorder = null
+    ui.hint.classList.add('error')
+    ui.hint.textContent = err?.name === 'NotAllowedError'
+      ? 'Microphone blocked. Allow it for this extension in Chrome’s site settings.'
+      : `Could not open the microphone: ${err?.message || err}`
+    return
+  }
+
+  state = 'recording'
+  setControls()
+  updateWorkingHint()
+}
+
+function togglePause() {
+  if (!recorder) return
+  if (state === 'recording') {
+    recorder.pause()
+    state = 'paused'
+  } else if (state === 'paused') {
+    recorder.resume()
+    state = 'recording'
+  }
+  setControls()
+  updateWorkingHint()
+  ui.level.style.width = '0%'
+}
+
+async function stop() {
+  if (!recorder) return
+  state = 'finishing'
+  setControls()
+  ui.level.style.width = '0%'
+
+  await recorder.stop() // flushes the tail into the queue
+  recorder = null
+
+  updateWorkingHint()
+  await queue // drain
+
+  state = 'idle'
+  setControls()
+
+  if (!ui.hint.classList.contains('error')) {
+    const rtf = lastRealtimeFactor ? ` (${lastRealtimeFactor.toFixed(1)}× realtime)` : ''
+    ui.hint.textContent = rawSegments.filter(Boolean).length
+      ? `Done${rtf}. Check the text, then insert it.`
+      : 'Nothing was heard — check the microphone.'
+  }
+}
+
+// --------------------------------------------------------------------------
+// Output
+// --------------------------------------------------------------------------
 
 async function insertIntoPage() {
   const text = ui.transcript.value.trim()
@@ -241,14 +344,25 @@ async function copyText() {
   ui.status.textContent = 'Copied.'
 }
 
+function clearAll() {
+  rawSegments = []
+  transcriptDirty = false
+  ui.transcript.value = ''
+  ui.result.hidden = true
+  ui.corrections.hidden = true
+  ui.status.textContent = ''
+}
+
 // --------------------------------------------------------------------------
 
 ui.record.addEventListener('click', () => {
-  if (busy) return
-  if (recording) stopRecording()
-  else startRecording()
+  if (state === 'idle') start()
+  else if (state === 'recording' || state === 'paused') stop()
 })
+ui.pause.addEventListener('click', togglePause)
+ui.transcript.addEventListener('input', () => { transcriptDirty = true })
 ui.insert.addEventListener('click', insertIntoPage)
 ui.copy.addEventListener('click', copyText)
+ui.clear.addEventListener('click', clearAll)
 
 init()

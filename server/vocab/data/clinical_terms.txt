@@ -260,6 +260,83 @@ provisional diagnosis
 differential diagnosis
 final diagnosis
 
+# --- Laboratory markers and investigations ---
+#
+# These are here for a second reason beyond priming. A lab marker is a noun a
+# doctor says constantly and is not a drug, so when one is absent from the drug
+# list the fuzzy matcher reaches for the nearest thing that is: "troponin"
+# scored 83.3 against Atropine and was rewritten to it. Listing a term here
+# closes that path — recognition-only entries are never substituted.
+troponin
+high-sensitivity troponin
+natriuretic peptide
+NT-proBNP
+BNP
+creatinine
+urea
+electrolytes
+sodium
+potassium
+chloride
+bicarbonate
+calcium
+phosphate
+magnesium
+albumin
+globulin
+bilirubin
+transaminases
+alkaline phosphatase
+haemoglobin
+hemoglobin
+haematocrit
+platelet count
+total leucocyte count
+differential count
+erythrocyte sedimentation rate
+C-reactive protein
+procalcitonin
+lactate
+ferritin
+D-dimer
+fibrinogen
+prothrombin time
+INR
+glycated haemoglobin
+HbA1c
+fasting blood sugar
+postprandial blood sugar
+lipid profile
+cholesterol
+triglycerides
+thyroid stimulating hormone
+free T4
+vitamin D
+vitamin B12
+uric acid
+amylase
+lipase
+urine routine
+urine culture
+proteinuria
+haematuria
+microalbuminuria
+blood culture
+sputum culture
+arterial blood gas
+pulmonary function test
+electrocardiography
+echocardiography
+ejection fraction
+computed tomography
+magnetic resonance imaging
+ultrasonography
+chest X-ray
+biopsy
+histopathology
+antinuclear antibody
+rheumatoid factor
+
 # --- Hindi symptom and clinical vocabulary (recognition only) ---
 बुखार
 ताप

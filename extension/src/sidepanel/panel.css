@@ -56,13 +56,23 @@ h1 { font-size: 15px; margin: 0; }
 }
 .backend.cpu { color: var(--muted); }
 
-/* -- settings ----------------------------------------------------------- */
+/* -- settings ------------------------------------------------------------
+ *
+ * Collapsed by default. Model and language are set once and then never touched
+ * again, so leaving them open costs vertical space on every dictation to serve
+ * a decision made on day one. */
 
 .settings {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-  margin-bottom: 10px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.settings summary {
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
 }
 
 .settings label {
@@ -70,7 +80,14 @@ h1 { font-size: 15px; margin: 0; }
   grid-template-columns: 62px 1fr;
   align-items: center;
   gap: 8px;
+  margin-top: 8px;
   font-size: 11px;
+  color: var(--muted);
+}
+
+.settings .note {
+  margin: 8px 0 0;
+  font-size: 10px;
   color: var(--muted);
 }
 
@@ -111,12 +128,28 @@ select {
 
 /* -- record ------------------------------------------------------------- */
 
+.controls {
+  display: flex;
+  gap: 6px;
+}
+
+.pause-btn {
+  flex: 0 0 78px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
 .record-btn {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
   padding: 11px;
   font: inherit;
   font-weight: 600;
@@ -163,14 +196,7 @@ select {
 
 /* -- result ------------------------------------------------------------- */
 
-.result { margin-top: 14px; }
-
-.field span {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 11px;
-  color: var(--muted);
-}
+.result { margin-top: 12px; }
 
 textarea {
   width: 100%;
@@ -247,7 +273,7 @@ button.primary {
 }
 
 button.secondary {
-  flex: 0 0 72px;
+  flex: 0 0 62px;
   color: var(--text);
   background: transparent;
   border: 1px solid var(--line);

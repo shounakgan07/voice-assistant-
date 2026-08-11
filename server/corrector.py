@@ -91,6 +91,15 @@ _FUNCTION_WORDS = {
 # A token shorter than this is never phonetically corrected — too little signal.
 _MIN_TOKEN_LEN = 4
 
+# A multi-token span may not cross clause punctuation. Whitespace tokens are
+# part of a span, so "clopidogrel, and" is offered to the matcher as one phrase
+# — and it scored 87.7 against Clopidogrel, so the substitution deleted the
+# comma and the conjunction with it. Same class of destruction as the digit
+# guard: the match is arguably right about the drug and still wrong about the
+# text. Hyphen and slash are deliberately absent, because they occur inside real
+# drug names (Amoxicillin-Clavulanate, sacubitril/valsartan).
+_SPAN_PUNCT_RE = re.compile(r"[,.;:!?()\[\]{}\"'\n\r]")
+
 # Devanagari must come first in this alternation. Python's \w excludes the
 # combining-mark category, so a plain r"\w+|\W+" shreds "अमॉक्सिसिलिन" into 15
 # fragments (each matra its own token) and no lookup can ever succeed. Matching
@@ -421,6 +430,11 @@ def _correct_drugs(text: str, corrections: list[Correction]) -> str:
             # scores high against "Amoxicillin" and the substitution deletes
             # the dose from the prescription.
             if any(c.isdigit() for c in phrase):
+                continue
+
+            # See _SPAN_PUNCT_RE. A span that swallows a comma takes the
+            # sentence structure with it.
+            if _SPAN_PUNCT_RE.search(phrase):
                 continue
 
             # A span must not start on a dosage form, route or frequency.

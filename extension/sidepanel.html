@@ -9,10 +9,44 @@
   <body>
     <header class="head">
       <h1>Clinical Dictation</h1>
-      <p class="backend" id="backend">checking device…</p>
+      <p class="backend" id="backend">starting…</p>
     </header>
 
-    <section class="settings">
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><div class="fill" id="progress-fill"></div></div>
+      <p id="progress-label">loading model…</p>
+    </div>
+
+    <section class="controls">
+      <button id="record" class="record-btn" type="button">
+        <span class="dot"></span>
+        <span id="record-label">Start dictation</span>
+      </button>
+      <button id="pause" class="pause-btn" type="button" hidden>Pause</button>
+    </section>
+
+    <div class="level"><div class="level-fill" id="level"></div></div>
+    <p class="hint" id="hint">Click a text field on the page, then start.</p>
+
+    <section class="result" id="result" hidden>
+      <textarea id="transcript" rows="10" spellcheck="false"
+                placeholder="Your words appear here as you speak."></textarea>
+
+      <div class="corrections" id="corrections" hidden>
+        <p class="corrections-head" id="corrections-head"></p>
+        <ul id="corrections-list"></ul>
+      </div>
+
+      <div class="actions">
+        <button id="insert" class="primary" type="button">Insert into page</button>
+        <button id="copy" class="secondary" type="button">Copy</button>
+        <button id="clear" class="secondary" type="button">Clear</button>
+      </div>
+      <p class="status" id="status"></p>
+    </section>
+
+    <details class="settings">
+      <summary>Settings</summary>
       <label>
         <span>Model</span>
         <select id="model"></select>
@@ -26,39 +60,8 @@
           <option value="mr">Marathi</option>
         </select>
       </label>
-    </section>
-
-    <div class="progress" id="progress" hidden>
-      <div class="bar"><div class="fill" id="progress-fill"></div></div>
-      <p id="progress-label">downloading model…</p>
-    </div>
-
-    <section class="record">
-      <button id="record" class="record-btn" type="button">
-        <span class="dot"></span>
-        <span id="record-label">Start dictation</span>
-      </button>
-      <div class="level"><div class="level-fill" id="level"></div></div>
-      <p class="hint" id="hint">Click a text field on the page, then dictate.</p>
-    </section>
-
-    <section class="result" id="result" hidden>
-      <label class="field">
-        <span>Transcript — correct it before inserting</span>
-        <textarea id="transcript" rows="8" spellcheck="false"></textarea>
-      </label>
-
-      <div class="corrections" id="corrections" hidden>
-        <p class="corrections-head" id="corrections-head"></p>
-        <ul id="corrections-list"></ul>
-      </div>
-
-      <div class="actions">
-        <button id="insert" class="primary" type="button">Insert into page</button>
-        <button id="copy" class="secondary" type="button">Copy</button>
-      </div>
-      <p class="status" id="status"></p>
-    </section>
+      <p class="note" id="model-note"></p>
+    </details>
 
     <footer class="foot">
       <p>

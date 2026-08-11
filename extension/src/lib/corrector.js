@@ -120,6 +120,15 @@ const MIN_TOKEN_LEN = 4
 // Matching the Devanagari block explicitly keeps each word intact.
 const TOKEN_RE = /[ऀ-ॿ]+|[\p{L}\p{N}_]+|[^\p{L}\p{N}_]+/gu
 
+// A multi-token span may not cross clause punctuation. Whitespace tokens are
+// part of a span, so "clopidogrel, and" is offered to the matcher as one phrase
+// — and it scored 87.7 against Clopidogrel, so the substitution deleted the
+// comma and the conjunction with it. Same class of destruction as the digit
+// guard: the match is arguably right about the drug and still wrong about the
+// text. Hyphen and slash are deliberately absent, because they occur inside real
+// drug names (Amoxicillin-Clavulanate, sacubitril/valsartan).
+const SPAN_PUNCT_RE = /[,.;:!?()[\]{}"'\n\r]/
+
 const LETTERS_RE = /[\p{L}]+/gu
 const IS_ALNUM_RE = /^[\p{L}\p{N}]+$/u
 const HAS_ALPHA_RE = /\p{L}/u
@@ -461,6 +470,10 @@ function correctDrugs(text, corrections) {
       // against "Amoxicillin" and the substitution deletes the dose from the
       // prescription.
       if (HAS_DIGIT_RE.test(phrase)) continue
+
+      // See SPAN_PUNCT_RE. A span that swallows a comma takes the sentence
+      // structure with it.
+      if (SPAN_PUNCT_RE.test(phrase)) continue
 
       // A span must not start on a dosage form, route or frequency. Those are
       // separate prescription fields, and letting a span absorb one destroys

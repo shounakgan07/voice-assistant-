@@ -79,6 +79,7 @@ only point at which a mis-transcribed dose can be caught.
 | `server/llm_provider.py` | Swappable LLM backends (llama.cpp, Ollama) |
 | `server/main.py` | REST + WebSocket API |
 | `extension/src/lib/` | The same correction layer, ported to JS, plus in-browser Whisper |
+| `extension/src/lib/segmenter.js` | Where live audio is cut, so transcription overlaps speech |
 | `extension/src/sidepanel/` | The panel the doctor dictates into |
 | `extension/src/content/` | Inserts the transcript into the page's focused field |
 
@@ -264,9 +265,40 @@ of installation either way.
    the last field you focused, because focus leaves the page the moment you click Stop.
 2. Press **Start dictation** and allow the microphone when Chrome asks. The prompt appears
    once, for the extension itself.
-3. Speak the prescription, then press **Stop and transcribe**.
-4. Check the transcript and the correction list, edit anything wrong, then press
-   **Insert into page**.
+3. Speak. Text appears as you go, a sentence or two behind. **Pause** stops the microphone
+   without ending the note; **Resume** continues the same one.
+4. Press **Stop**, check the transcript and the correction list, edit anything wrong, then
+   press **Insert into page**.
+
+Editing the transcript box takes ownership of it: later text stops overwriting what you
+typed. A review step that silently reverted a doctor's own correction would be worse than
+no review step.
+
+### Why the wait is short
+
+Transcription runs **while you speak**, not after. The recorder cuts the audio at pauses
+and each piece goes to Whisper as it completes, so by the time Stop is pressed only the
+last fragment is left.
+
+| A two-minute dictation | Transcribed live | Left to do at Stop |
+|---|---|---|
+| natural pauses every ~12 s | 10 segments | 1.4 s of audio |
+| long sentences, pause every 20 s | 6 segments | 1.4 s of audio |
+| read aloud with no pauses at all | 5 segments | 5.4 s of audio |
+
+Cutting at pauses rather than on a timer is what makes this safe: a fixed-interval chunker
+slices through the middle of "Atorvastatin" and hands Whisper two fragments neither of
+which recovers it. When someone genuinely does not pause for 24 seconds the cut is forced,
+but it lands on the quietest moment nearby rather than on the boundary.
+
+The panel shows a realtime factor — `2.4× realtime` means Whisper decodes 2.4 seconds of
+audio per second, so it keeps up with speech. Below `1×` the queue falls behind and the
+wait at the end grows; the panel says how many chunks are outstanding, and the fix is a
+smaller model in Settings.
+
+Windows with no speech in them are dropped rather than sent. Whisper answers silence with
+stock subtitle phrases like "Thank you.", so an open microphone in an empty room would
+otherwise put words in the transcript that nobody said.
 
 **First run downloads the model** — around 250 MB on a GPU machine, 85 MB on a CPU one.
 That needs internet once; the browser caches it and every run after is offline. Pick the
@@ -299,8 +331,10 @@ Be clear with anyone you hand this to — it is not the web app in a smaller box
 
 - **No SOAP note generation.** That needs a 7B model, which will not run in a browser tab.
   The extension produces the corrected transcript; the web app produces the note.
-- **No live draft pass.** One model at a time is all a browser can afford, so text appears
-  when you stop rather than as you speak.
+- **No second-pass re-transcription.** The web app throws its live text away and re-decodes
+  the whole recording with beam search once the doctor stops, because context is what
+  disambiguates a drug name. A browser cannot afford to decode everything twice, so here
+  the streamed segments *are* the transcript.
 - **Lower recognition accuracy than the server.** The server runs large-v3 *and* primes the
   decoder with all 495 drug names via `hotwords`; transformers.js exposes no hotword
   biasing and cannot hold large-v3 comfortably. More of the work therefore falls on the
@@ -338,6 +372,14 @@ anticipated in design:
   scores 88 against Memantine.
 - **Committed live text must extend the previous prefix verbatim.** Two passes can agree
   on a *longer* prefix that contradicts settled words, rewriting text already read.
+- **A span may not cross clause punctuation.** `"clopidogrel, and"` scored 87.7 against
+  Clopidogrel and the substitution deleted the comma and the conjunction with it. The
+  match was right about the drug and wrong about the text — the same failure as the digit
+  guard above.
+- **Lab markers are recognition-only.** `"troponin"` is not in the drug list, so the fuzzy
+  matcher reached for the nearest thing that was and rewrote it to *Atropine* at 83.3.
+  Terms a doctor says constantly that are not drugs have to be listed explicitly, or the
+  matcher treats their absence as an invitation.
 - **Every medication in a note is checked back against the transcript.** The prompt tells
   the model not to invent drugs; this is what notices when it did anyway, since a
   fabricated entry is indistinguishable from a real one.
@@ -364,7 +406,7 @@ venv\Scripts\python.exe test_streaming.py     # LocalAgreement-2 commit policy
 venv\Scripts\python.exe test_note_builder.py  # fabrication detection
 venv\Scripts\python.exe test_app.py           # startup, HTTP surface, device resolution
 
-npm run test:ext                              # the JS port, against the Python suite
+npm run test:ext                              # the JS port + the live-audio cut policy
 ```
 
 The negative cases matter more than the positive ones. A missed correction leaves the

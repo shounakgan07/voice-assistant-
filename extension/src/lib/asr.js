@@ -41,10 +41,9 @@ env.allowLocalModels = false
  * page starts pulling several hundred megabytes.
  */
 export const MODELS = {
-  tiny: { id: 'onnx-community/whisper-tiny', size: '~45 MB', note: 'development only — misspells drug names' },
-  base: { id: 'onnx-community/whisper-base', size: '~85 MB', note: 'usable on CPU' },
-  small: { id: 'onnx-community/whisper-small', size: '~250 MB', note: 'recommended with a GPU' },
-  turbo: { id: 'onnx-community/whisper-large-v3-turbo', size: '~800 MB', note: 'best accuracy; needs WebGPU' },
+  base: { id: 'onnx-community/whisper-base', label: 'Fast', size: '85 MB', note: 'quickest; weakest on drug names' },
+  small: { id: 'onnx-community/whisper-small', label: 'Balanced', size: '250 MB', note: 'the default with a GPU' },
+  turbo: { id: 'onnx-community/whisper-large-v3-turbo', label: 'Accurate', size: '800 MB', note: 'best; needs WebGPU' },
 }
 
 /** Defaults per backend: the largest model each can run without being painful. */
@@ -156,6 +155,23 @@ export async function loadTranscriber({ model, device = 'auto', onProgress } = {
 }
 
 /**
+ * Load the model before it is needed.
+ *
+ * Called when the panel opens. Model construction is several seconds even from
+ * cache, and paying it at the end of the first dictation is the worst possible
+ * moment — it lands on top of the transcription wait and reads as the whole
+ * thing being slow.
+ */
+export async function warmup({ model, onProgress } = {}) {
+  return loadTranscriber({ model, device: 'auto', onProgress })
+}
+
+// Whisper's receptive field. Audio at or under this decodes in one pass; only
+// longer input needs the chunked long-form path, which costs noticeably more
+// per second of audio and is pure overhead on a short segment.
+const WHISPER_WINDOW_S = 30
+
+/**
  * Transcribe 16 kHz mono float samples.
  *
  * `language: null` lets Whisper detect, which is what the Hindi/Marathi case
@@ -165,19 +181,35 @@ export async function loadTranscriber({ model, device = 'auto', onProgress } = {
 export async function transcribe(samples, { language = null, onProgress } = {}) {
   const { transcriber, device, modelKey } = await loadTranscriber({ onProgress })
 
-  const output = await transcriber(samples, {
-    // Whisper sees 30 s at a time. Dictation runs longer, so long-form audio is
-    // chunked with an overlap; without this anything past 30 s is silently
-    // dropped, which on a prescription means losing drugs off the end.
-    chunk_length_s: 30,
-    stride_length_s: 5,
+  const seconds = samples.length / 16000
+  const options = {
     language: language || null,
     task: 'transcribe',
     return_timestamps: false,
-  })
+  }
+
+  // Only reach for the chunker when the audio genuinely exceeds one window.
+  // The recorder cuts at pauses well before this, so the common path is a
+  // single pass; the branch exists for audio that arrived some other way.
+  if (seconds > WHISPER_WINDOW_S - 2) {
+    options.chunk_length_s = 30
+    options.stride_length_s = 5
+  }
+
+  const started = performance.now()
+  const output = await transcriber(samples, options)
+  const elapsed = (performance.now() - started) / 1000
 
   const text = (Array.isArray(output) ? output[0]?.text : output?.text) ?? ''
-  return { text: text.trim(), device, modelKey }
+  return {
+    text: text.trim(),
+    device,
+    modelKey,
+    elapsed,
+    // Above 1 means it decodes faster than the audio arrives, which is the
+    // condition for keeping up with live dictation rather than falling behind.
+    realtimeFactor: seconds > 0 ? seconds / elapsed : 0,
+  }
 }
 
 /** What the UI shows about the current backend. */
