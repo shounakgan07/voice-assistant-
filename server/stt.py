@@ -183,8 +183,16 @@ def transcribe_final(
 
     words: list[dict] = []
     parts: list[str] = []
+    no_speech: list[tuple[float, float]] = []
     for seg in segments:
         parts.append(seg.text)
+        # The model's own estimate that this segment is not speech at all.
+        # Word confidence does not capture it: Whisper emits "Thank you." for
+        # an empty room with high per-word confidence, because it is a phrase
+        # it knows well -- it is sure of the words and wrong about there being
+        # any. Length-weighted so a long segment is not outvoted by a scrap.
+        span = max(0.0, float(seg.end) - float(seg.start))
+        no_speech.append((float(getattr(seg, "no_speech_prob", 0.0) or 0.0), span))
         for w in (seg.words or []):
             # Cast through Python scalars. CTranslate2 hands back numpy types,
             # and json.dumps rejects numpy.bool_ / numpy.float32 outright --
@@ -198,11 +206,18 @@ def transcribe_final(
                 "low_confidence": bool(probability < config.LOW_CONFIDENCE_THRESHOLD),
             })
 
+    weight = sum(span for _, span in no_speech)
+    no_speech_prob = (
+        sum(prob * span for prob, span in no_speech) / weight if weight
+        else (max((prob for prob, _ in no_speech), default=0.0))
+    )
+
     return {
         "text": "".join(parts).strip(),
         "language": str(info.language),
         "language_probability": round(float(getattr(info, "language_probability", 0.0) or 0.0), 3),
         "duration": round(float(getattr(info, "duration", 0.0) or 0.0), 2),
+        "no_speech_prob": round(no_speech_prob, 3),
         "words": words,
     }
 

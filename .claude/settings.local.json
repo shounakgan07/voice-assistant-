@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($r = git -C \"D:\\\\github\\\\voice-assistant--main\" rev-parse --is-inside-work-tree; if \\($?\\) { \"git: $r\" } else { \"not a git repo\" })",
+      "PowerShell(gh auth status)",
+      "PowerShell(git config --global user.name)",
+      "PowerShell(git config --global user.email)",
+      "PowerShell(\"---- gh auth ----\")",
+      "PowerShell(\"---- git identity ----\")",
+      "PowerShell(git -C \"D:\\\\github\\\\voice-assistant--main\" init -b main; git -C \"D:\\\\github\\\\voice-assistant--main\" add -A; \"---- staged file count ----\"; \\(git -C \"D:\\\\github\\\\voice-assistant--main\" diff --cached --name-only | Measure-Object -Line\\).Lines)",
+      "PowerShell(\"---- vocab ----\")"
+    ]
+  }
+}

@@ -110,7 +110,7 @@ prompt = no
 
 [dn]
 CN = {hostname}
-O = Clinical Dictation (development)
+O = VG Vox (development)
 
 [ext]
 basicConstraints = CA:FALSE

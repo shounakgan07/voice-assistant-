@@ -1,21 +1,12 @@
 # Logs
 logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-# Node
-node_modules/
+# PyInstaller output. The exe is ~100 MB and is rebuilt by
+# packaging/vg-vox.spec — a binary in git history that nobody can
+# diff is worse than a build step.
 dist/
-dist-ssr/
-*.local
-
-# Packaged extension. Build output, rebuilt by "npm run build:ext" — a 23 MB
-# binary in git history that nobody can diff is worse than a build step.
-extension/*.zip
+build/
 
 # Python
 server/venv/
@@ -65,9 +56,9 @@ __pycache__/
 
 # OS
 Thumbs.db
+
 # Local env overrides (may contain deployment paths)
 server/.env
-dist/
 
 # Self-signed development certificates — regenerate with: python server/make_cert.py
 server/certs/

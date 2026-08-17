@@ -1,0 +1,51 @@
+# Dependencies for the desktop tray app.
+#
+# `desktop/` imports stt.py and corrector.py in-process from `server/`, so it
+# needs their dependencies but none of the web ones. Installing
+# `server/requirements.txt` instead also pulls FastAPI, llama.cpp, Ollama and
+# huggingface-hub, which nothing in `desktop/` imports — and llama-cpp-python
+# has no PyPI wheel on Windows/Python 3.12, so it tries to compile.
+
+# Speech-to-text. 1.0.3 is the floor for the `hotwords` parameter; stt.py
+# probes for it at runtime and degrades to initial_prompt alone if absent.
+faster-whisper>=1.0.3
+
+# Captured audio is handed to faster-whisper as a float32 array, with no WAV
+# encode in between.
+numpy>=1.24
+
+# Opens the microphone. The only dependency this adds over the speech backend.
+sounddevice>=0.4
+
+# Phonetic/fuzzy matching in corrector.py. Optional in the sense that the
+# module falls back to stdlib difflib, but accuracy is measurably better with
+# it: "met foreman" -> Metformin scores 93.7 here versus 84.2 on difflib.
+rapidfuzz>=3.0
+
+# The transcript refiner (desktop/refine.py). Optional in practice: without it
+# refine.apply logs once and returns the corrector's text unchanged, so the
+# tool still works, it just stops fixing context errors like "gujrat
+# goverment".
+#
+# On Windows/Python 3.12+ there is no PyPI wheel and a plain install tries to
+# compile. Use the project's prebuilt CPU index instead:
+#
+#   pip install llama-cpp-python \
+#       --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+llama-cpp-python>=0.3
+
+# Fetches the GGUF on first run. hf_xet is not cosmetic: without it the
+# 770 MB download stalled at zero bytes on the HTTP fallback path.
+huggingface-hub>=0.24
+hf_xet>=1.0
+
+# CUDA runtime for GPU transcription. The NVIDIA driver does not provide these
+# — CTranslate2 links cuBLAS and cuDNN at load time, and without them the GPU
+# path fails with "Library cublas64_12.dll is not found", which reads like a
+# broken CUDA install rather than a missing package.
+#
+# Omit both on a CPU-only machine; nothing else depends on them. On Windows,
+# cuda_paths.py registers their DLL directories, since the loader does not
+# search site-packages.
+nvidia-cublas-cu12; platform_machine != "arm64"
+nvidia-cudnn-cu12; platform_machine != "arm64"

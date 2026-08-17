@@ -1,19 +1,15 @@
-# Clinical Dictation
+# VG Vox
 
-A local medical dictation prototype. A doctor speaks a prescription or consultation
-note; the system transcribes it, corrects medical terminology, and structures it into
-a SOAP note. Speech recognition, correction and note generation all run on the machine
-— no audio or clinical text leaves it, and nothing is written to disk.
+A local medical dictation prototype for Windows. A doctor presses a global hotkey
+anywhere, speaks a prescription or consultation note, presses it again, and the corrected
+transcript is inserted into whatever field has focus — an EMR, Word, a chat box.
+Transcription and correction both run on the machine — no audio or clinical text leaves
+it, and nothing is written to disk.
 
-Supports English, Hindi and Marathi input. The note comes out in whatever language was
-dictated: the builder sorts the doctor's own sentences into sections and copies them
-across unchanged, and a translated sentence is not the one that was said.
-
-It ships two ways. The **web app** is the full pipeline — large-v3, a live draft pass and
-LLM note generation — and needs the Python backend running. The **browser extension**
-runs Whisper and the whole correction layer inside the browser with no server at all, and
-types the result straight into the field the doctor is already in. See
-[Browser extension](#browser-extension).
+**English only**, by configuration rather than by limitation — `DESKTOP_LANGUAGE=en`
+pins the language so Whisper never runs detection. The Hindi and Marathi paths are still
+in the code and one setting away; see [Settings](#settings) for why pinning is the
+recommendation regardless.
 
 > **Prototype.** No authentication, encryption, audit logging or persistence, and no
 > clinical validation of any kind. Not for use with real patient data. See
@@ -38,140 +34,338 @@ weighted toward phonetics, because ASR does not misspell, it substitutes homopho
 The design rule throughout is that **a wrong correction is worse than no correction**.
 Silently swapping one real drug for another is the most dangerous thing this codebase
 could do, so corrections clear a high similarity bar, ordinary English words are never
-candidates, and anything below the confidence bar is applied but flagged for the doctor.
+candidates, and anything below the confidence bar is held for the doctor to confirm
+rather than inserted quietly.
 
 ## Architecture
 
 ```
-Browser (AudioWorklet, 16 kHz PCM)
+Ctrl+Win  (low-level keyboard hook, fires on clean release)
    │
-   ├── WS  /ws/dictate ──► draft pass    small model, greedy, rolling window
-   │                       └─ LocalAgreement-2 → live committed/tentative text
-   │                          (provisional — thrown away on stop)
+   ├── press ──► microphone opens, 16 kHz mono float32
+   │             ├─ the foreground window is captured *now*, not at the end
+   │             └─ the recording pill appears, click-through and never focused
    │
-   └── on stop ──────────► final pass    beam 5, vocabulary-primed, full audio
-                           └─ corrector.py  numbers, shorthand, drug names, doses
-                              └─ editable transcript, doctor confirms
-                                 └─ POST /api/note → SOAP note
+   └── press ──► stt.transcribe_final   beam 5, vocabulary-primed, full audio
+                 └─ guards   silence, mean word confidence, filler phrases
+                    └─ corrector.py   numbers, shorthand, drug names, doses
+                       └─ refine.py   local 1B model, context errors only
+                          └─ 3 guards, any failure keeps the corrector's text
+                             └─ review window, but only if something was flagged
+                                └─ paste into the captured window, clipboard restored
 ```
 
-Two tiers because live and accurate want opposite things from a model. Streaming sees
-less context than a full utterance, and context is what disambiguates a drug name.
-Rather than degrade accuracy for a live display, the draft exists only to show the
-microphone is working, and the final pass — the only transcript that reaches the note
-builder — re-transcribes the complete recording.
+There is no server and no browser. `stt.py` and `corrector.py` are imported in-process
+from `server/`, so a dictation never crosses a socket; everything else is `ctypes`
+against Win32, which is already in the standard library.
 
-`POST /api/note` is a separate call on purpose: the note is built from the transcript
-the doctor **approved**, not from what the model heard. Fusing them would remove the
-only point at which a mis-transcribed dose can be caught.
+Transcription is a single pass over the complete recording rather than a streaming one.
+Context is what disambiguates a drug name, and a hotkey tool has no live display to feed,
+so there is nothing to trade accuracy away for.
+
+Windows only — the hotkey, the tray icon and the insertion are all Win32.
 
 ## Components
 
 | File | Role |
 |---|---|
+| `desktop/__main__.py` | Entry point, `--check`, logging, the single-instance guard |
+| `desktop/app.py` | Wires hotkey, capture, pipeline, review and tray together |
+| `desktop/keys.py` | The global chord, and why it fires on release |
+| `desktop/audio.py` | Microphone capture and the RMS silence check |
+| `desktop/pipeline.py` | Imports `stt`/`corrector` from `server/`, plus the guards |
+| `desktop/inject.py` | Paste into the captured window, clipboard restored after |
+| `desktop/refine.py` | Local 1B repair pass, and the three guards that police it |
+| `desktop/overlay.py` | The recording pill and its microphone meter |
+| `desktop/review.py` | The confirmation window for flagged corrections |
+| `desktop/tray.py` | Tray icon and the state it carries |
+| `desktop/_icon_data.py` | Tray artwork as embedded BGRA — generated, not edited |
+| `desktop/win32.py` | The ctypes bindings everything else uses |
 | `server/config.py` | All model/device choices, env-driven |
-| `server/stt.py` | Two-tier Whisper (faster-whisper) |
-| `server/streaming.py` | Rolling buffer + LocalAgreement-2 commit policy |
+| `server/stt.py` | Whisper wrapper (faster-whisper) |
+| `server/cuda_paths.py` | Registers the CUDA DLL directories `stt.py` needs on Windows |
 | `server/corrector.py` | Number, shorthand, drug-name and dose correction |
 | `server/vocab/` | Drug list, Devanagari aliases, abbreviations, clinical terms |
 | `server/vocab/phonetics.py` | Devanagari romanisation + drug-tuned phonetic key |
-| `server/note_builder.py` | Transcript → SOAP JSON, with a hallucination check |
-| `server/llm_provider.py` | Swappable LLM backends (llama.cpp, Ollama) |
-| `server/main.py` | REST + WebSocket API |
-| `extension/src/lib/` | The same correction layer, ported to JS, plus in-browser Whisper |
-| `extension/src/lib/segmenter.js` | Where live audio is cut, so transcription overlaps speech |
-| `extension/src/sidepanel/` | The panel the doctor dictates into |
-| `extension/src/content/` | Inserts the transcript into the page's focused field |
 
 ## Setup
 
-### Backend
-
-```bash
+```powershell
 cd server
 python -m venv venv
-venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-
-# llama-cpp-python has no PyPI wheel on Windows/Python 3.12 and will try to
-# compile. Install from the prebuilt CPU index instead:
-pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-
-uvicorn main:app --port 8000
+venv\Scripts\activate
+pip install -r ..\desktop\requirements.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 ```
 
-Whisper downloads its model on first use. The GGUF for note generation downloads on the
-first note request (~4.7 GB for the 7B) and is cached under `~/.cache/huggingface`.
+**The extra index is not optional on Windows.** `llama-cpp-python` — which
+[`desktop/refine.py`](desktop/refine.py) uses — has no PyPI wheel on Windows/Python 3.12,
+so a plain `pip install` tries to compile it and fails without a C++ toolchain. That index
+serves a prebuilt CPU wheel. If you would rather skip the refinement pass entirely, drop
+the `llama-cpp-python` line from `desktop/requirements.txt` and install without the index:
+`refine.apply` logs once and returns the corrector's text unchanged, so everything else
+still works.
 
-Copy `.env.example` to `.env` to change models, device or note language.
+`desktop/requirements.txt` is the subset the tray app actually needs.
+`server/requirements.txt` installs the web backend as well — FastAPI, Ollama, the TTS
+stack — none of which `desktop/` imports. See
+[What is still in server/](#what-is-still-in-server).
 
-### Frontend
+Whisper downloads its model on first use and caches it under `~/.cache/huggingface`.
+Copy `server/.env.example` to `server/.env` to change the model, device or language.
 
-```bash
-npm install
-npm run dev            # http://localhost:5173
-```
-
-### Global hotkey
-
-`Ctrl+Shift+V` opens the app from anywhere in Windows, starting the servers first if they
-are not already listening:
+Then check the machine before trusting it with anything:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
+server\venv\Scripts\python.exe -m desktop --check
 ```
 
-Windows only honours `.lnk` hotkeys for shortcuts in the Start Menu or on the Desktop, so
-the script writes there; no elevation is needed. The launcher checks each port rather than
-spawning duplicates, so pressing the key repeatedly is harmless, and it picks up the TLS
-certificate automatically when one exists.
+`--check` reports the hotkey, the microphone it will open and the model it will load, then
+exits without installing the hook. It is safe to run while an instance is already live.
 
-`Ctrl+Shift+V` is "paste as plain text" in many applications and the global binding wins
-while installed. `-Hotkey "Ctrl+Alt+D"` changes it and `-Remove` uninstalls it.
+## Running it
 
-### Access from another device
+Install the shortcuts and let it start with Windows:
 
-Reaching the app from a phone, tablet or second machine is not just a bind-address
-change. **Browsers expose `getUserMedia` only in a secure context**, and localhost is the
-one plain-HTTP origin that qualifies — served at any other address over HTTP the page
-loads normally and the microphone silently refuses, with no useful error. TLS is a
-prerequisite, not a hardening step.
-
-```bash
-# 1. Certificate covering every private address on this machine
-python server/make_cert.py
-
-# 2. Open the network path (elevated PowerShell — starts ZeroTier if present,
-#    sets the interface to Private, adds firewall rules scoped to Private)
-powershell -ExecutionPolicy Bypass -File scripts\enable-network-access.ps1
-
-# 3. Serve on all interfaces
-cd server && uvicorn main:app --host 0.0.0.0 --port 8000 \
-    --ssl-keyfile certs/dev-key.pem --ssl-certfile certs/dev-cert.pem
-npm run dev -- --host 0.0.0.0
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1
+powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -NoStartup  # Start Menu only
+powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -Remove
 ```
 
-Set `ALLOW_PRIVATE_NETWORK_ORIGINS=1` so the backend accepts requests from the private
-origin. Then open `https://<address>:5173` on the other device and accept the certificate
-warning once — after that the origin is a secure context and the microphone works.
+That launches it with `pythonw.exe`, so there is no console window. Output goes to
+`%LOCALAPPDATA%\VGVox\desktop.log` — the first thing to read when the hotkey
+does nothing. To run it in a terminal instead, where the log goes to the console:
 
-Vite picks up the certificate automatically when it exists, and the frontend derives both
-scheme and host from the page, so no per-device configuration is needed.
+```powershell
+server\venv\Scripts\python.exe -m desktop
+```
 
-> **No authentication.** Any device that can route to this machine can open the app and
-> dictate. That is defensible on a private overlay you control membership of; it is not on
-> a shared network. `scripts\enable-network-access.ps1 -Revert` closes the ports again.
+A second copy refuses to start and says so. Two instances would mean two keyboard hooks,
+and the hotkey would start a recording and immediately stop it again — easy to trigger
+once both a Start Menu entry and an autostart shortcut exist.
 
-Common causes when it still does not connect:
+The model loads at startup, which takes a few seconds; the tray icon is grey when it is
+ready. The first dictation after that is not slower than the rest.
 
-| Symptom | Cause |
+### Keys
+
+| Key | Does |
 |---|---|
-| Connection refused on an overlay address | ZeroTier/Tailscale service stopped — the adapter shows `Disconnected` and the address `Tentative` |
-| Connection times out from another device | Firewall. The interface is on the Public profile, which blocks inbound by default |
-| Page loads, microphone does nothing | Served over HTTP, or the certificate warning was never accepted |
-| Page loads, backend calls fail | `ALLOW_PRIVATE_NETWORK_ORIGINS` not set, so CORS rejects the origin |
+| `Ctrl+Win` | start dictating; press again to stop and insert |
 
-### Choosing models
+Left-clicking the tray icon does the same thing, and right-clicking it offers Quit. The
+icon is the VG Vox monogram with a dot in the corner carrying the state: grey idle, red
+recording, amber working. Both, rather than one or the other — the mark says which app
+this is, the dot says what it is doing, and a tool that is silently not recording is worse
+than one that is visibly broken.
+
+**The chord fires on release, and only if nothing else was pressed while it was held.**
+`Ctrl+Win` is the prefix of Windows' own virtual-desktop shortcuts, so firing the moment
+both keys go down would start a dictation every time the doctor pressed `Ctrl+Win+Left`.
+Waiting for a clean release costs nothing and removes the collision. This is also why the
+hotkey is a keyboard hook rather than `RegisterHotKey`, which cannot express a chord made
+only of modifiers.
+
+### The recording pill
+
+While a dictation is live, a small pill appears at the bottom of the screen: the VG Vox
+mark, and a bar meter driven by the actual microphone level. Red bars while recording,
+an amber travelling wave while transcribing, gone once there is a transcript.
+
+It exists because a global hotkey has no window. The only other feedback that the
+microphone is open is a 16-pixel tray icon, and during a consultation the doctor is
+looking at the EMR, not at the system tray. The meter answers a second question the tray
+cannot: not just *am I recording* but *is it hearing me*.
+
+Three properties are load-bearing rather than cosmetic, all in `desktop/overlay.py`:
+
+- **It never takes focus** (`WS_EX_NOACTIVATE`, and `SW_SHOWNOACTIVATE` rather than a
+  plain show). `inject.py` captures the target window when recording *starts*; a banner
+  that activated itself would become the foreground window and break insertion on every
+  dictation.
+- **Clicks pass through it** (`WS_EX_TRANSPARENT`), so it cannot come between the doctor
+  and a button underneath.
+- **It hides before the review window opens.** It is topmost and click-through, so left up
+  it would float over the dialog asking about a dose while being unclickable.
+
+The frame is composed in numpy against a prebuilt background, so a redraw at 20 fps is a
+buffer copy and a few slice assignments rather than 12,000 Python-level pixel writes. If
+the window cannot be created for any reason the app logs it and runs without it — a
+missing progress pill is cosmetic; refusing to start over it would cost the whole tool.
+
+### Insertion
+
+Text is inserted by **pasting**, and the clipboard is put back afterwards. The obvious
+alternative — typing it as synthetic keystrokes, which leaves the clipboard alone — was
+measured against Notepad and mangles: characters drop, others repeat, and in one run
+`Metformin 500 mg` arrived as **`Metformin 000 mg`**. A tool that silently changes a dose
+is the failure this codebase exists to prevent. Typing is still available as
+`DESKTOP_INSERT=type` for a target that refuses paste, with that caveat attached.
+
+The target window is captured when recording *starts*, not when it ends — by the time
+there is a transcript, focus may be somewhere else, and if the review window appeared it
+certainly is. If that window is gone by the end, nothing is inserted: pasting into
+whatever happens to be in front instead is how a prescription ends up in a chat window.
+
+### Review
+
+A dictation the corrector is confident about goes straight into the field — a tool that
+interrupts every time is not worth having. One with a correction below the confidence bar
+opens a small confirmation window first, showing what was changed and to what. That is
+the reason `corrector.py` marks uncertain matches instead of hiding them.
+
+### Settings
+
+All optional, read from `server/.env` alongside the model settings:
+
+| Key | Default | Does |
+|---|---|---|
+| `DESKTOP_HOTKEY` | `ctrl+win` | e.g. `ctrl+alt+d`; a chord with a real key fires on press |
+| `DESKTOP_REVIEW` | `flagged` | `always`, `flagged` or `never` |
+| `DESKTOP_INSERT` | `paste` | `paste` or `type` — see above |
+| `DESKTOP_LANGUAGE` | *(blank)* | `en`, `hi`, `mr`, or blank to auto-detect — pin it, see below |
+| `DESKTOP_MIN_CONFIDENCE` | `0.45` | mean word probability below which a transcript is not inserted unchecked |
+| `DESKTOP_MAX_NO_SPEECH` | `0.6` | Whisper's own not-speech estimate above which the recording is discarded |
+| `DESKTOP_MAX_SECONDS` | `600` | recording cap |
+| `DESKTOP_REFINE` | `on` | `on` or `off` — the LLM repair pass below |
+| `DESKTOP_REFINE_MAX_CHARS` | `700` | transcripts longer than this skip refinement |
+| `DESKTOP_REFINE_REPO` | `bartowski/Llama-3.2-1B-Instruct-GGUF` | HF repo the GGUF is fetched from |
+| `DESKTOP_REFINE_FILE` | `Llama-3.2-1B-Instruct-Q4_K_M.gguf` | quantisation to pull from that repo |
+| `DESKTOP_REFINE_THREADS` | `0` | llama.cpp threads; `0` lets it choose |
+
+Note that `DESKTOP_LANGUAGE` above is blank *in code* — `server/.env.example` sets it to
+`en`, so you get pinning by copying that file and auto-detection by not copying it. This
+is also the trap in a packaged build, where `.env` has to be placed beside the `.exe` by
+hand: ship one, or the app runs on the auto-detect path the next section exists to argue
+against.
+
+### Why the language is pinned
+
+Whisper detects the language of every recording before it decodes one, and on accented
+speech that detection is the weakest link in the pipeline. Measured on this machine:
+
+| Audio | Detected | Confidence | Result |
+|---|---|---|---|
+| "Gujarat Government" | `hi` | **0.43** | transcribed against the wrong language |
+| a 6.6 s clip | `hi` | 0.73 | decoder ran 44 s without returning |
+| a clean English note | `en` | 0.41 | right answer, barely |
+
+A wrong language is not a small error — it changes the tokenizer, the priming and the
+spelling of every word that follows. `DESKTOP_LANGUAGE=en` skips detection entirely, so
+none of the above is reachable. Set it to whichever single language is actually spoken;
+leave it blank only if dictation genuinely switches language between recordings.
+
+### Refining what the corrector cannot
+
+`corrector.py` knows 495 drug names, 106 abbreviations and dose formats. It has no
+idea what a sentence is *about*, so it cannot know that "women welfare department of
+Ujjaj government" was Gujarat, or that "gujrat goverment" was a misspelling of the
+same thing. Those are context errors, not vocabulary errors.
+
+[desktop/refine.py](desktop/refine.py) adds a small local model — Llama-3.2-1B-Instruct
+at Q4_K_M, 770 MB, roughly 0.6–2 s per transcript on a Core Ultra 5 — that reads the
+whole paragraph and repairs them:
+
+| Whisper produced | After refinement |
+|---|---|
+| `so um i i wanted to to say that the the report is is ready for gujrat goverment` | `So the report is ready for Gujarat Government.` |
+| `tab amoxicillin 500 mg TDS for five days and paracetamol 650 mg SOS` | `Tab Amoxicillin 500 mg TDS for five days and Paracetamol 650 mg SOS.` |
+
+**Its output is never trusted.** This is the one capability the rest of the codebase
+was designed to keep away from clinical text — a model that can turn "Ujjaj" into
+"Gujarat" is the same model that will turn `Metformin 500` into `Metformin 1000`,
+because that is the commoner dose, and it will do it fluently. So three checks run
+against the text that went in, and any failure throws the refinement away and keeps
+the corrector's version:
+
+1. Every number must survive as a multiset.
+2. Every vocabulary drug name present must still be present, and none may appear that
+   were not there before.
+3. The length must stay within 0.45–1.6× the original, which catches the model
+   truncating halfway or answering the transcript instead of repairing it.
+
+All three fire in practice. On the first clinical test the model invented "five days a
+week" out of nothing and guard 1 killed it.
+
+Two things were measured rather than assumed. The prompt contains no medical
+vocabulary at all, because words like *dose* and *medicine* made Llama-3.2-1B refuse
+the task outright — "I'm not a medical professional" — and framing it as proofreading
+someone else's text removed the refusal. And it is given two worked examples, because
+a 1B model follows a demonstration far more reliably than a rule.
+
+### What it does not do
+
+No SOAP note. Structuring a transcript into a note needs a 7B-class model and a
+review-and-approve step of its own, and there is no useful way to fold either into "press
+a key and keep working".
+
+## Icons
+
+Both icons are generated from `logo.png` in the repo root. Re-run this whenever it
+changes:
+
+```powershell
+server\venv\Scripts\pip install pillow
+server\venv\Scripts\python.exe packaging\make_icon.py
+```
+
+It writes two things, because one image cannot do both jobs:
+
+| Output | Used by |
+|---|---|
+| `packaging/vgvox.ico` | the executable — Explorer, taskbar, Alt-Tab |
+| `desktop/_icon_data.py` | the tray, as premultiplied BGRA embedded in a module |
+
+The `.ico` carries the full lockup only at 128 and 256 px, and the monogram alone at 64
+and below. That threshold was set by rendering it, not by guessing: at 48 and 64 px the
+two tagline lines are grey noise, and a smudge reads worse than an honest crop.
+
+The tray base is embedded as bytes rather than shipped as a file so `tray.py` still needs
+no image library at runtime, and so there is no asset to go missing inside a one-file exe.
+Pillow is a build-time dependency only and is deliberately absent from
+`desktop/requirements.txt`.
+
+## Packaging
+
+The target machine needs no Python, no venv, no pip and no CUDA install:
+
+```powershell
+server\venv\Scripts\pip install pyinstaller
+server\venv\Scripts\python.exe -m PyInstaller packaging\vg-vox.spec --noconfirm
+```
+
+That produces `dist\VGVox.exe`, ~96 MB. Nothing about the pipeline changes —
+same faster-whisper, same `corrector.py` — so `hotwords` priming and every guard below
+survive. Install it on the target with the same script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -Exe dist\VGVox.exe
+```
+
+Three things about the packaged build differ from running it out of the checkout, and all
+three have bitten already:
+
+- **`.env` lives beside the .exe, not in `server/`.** A one-file build unpacks itself to a
+  temporary directory that is deleted on exit, so a bundled `.env` would be both
+  unreachable and unable to persist an edit. `config.py` reads it from
+  `Path(sys.executable).parent` when frozen. Ship a `.env` next to the exe or the app runs
+  on defaults — which, if `HF_HOME` is what you lost, means silently re-downloading the
+  model into a second cache.
+- **Roughly 8 s of the startup is extraction**, every launch, because a one-file exe
+  unpacks ~96 MB to `%TEMP%` before Python starts. Acceptable for something that launches
+  once at login and then sits in the tray; if it is not, build `--onedir` instead and ship
+  the folder — same code, ~1 s start, but no longer a single file.
+- **CPU-only.** cuBLAS and cuDNN come from the `nvidia-*-cu12` wheels and run to ~1.5 GB,
+  which would dwarf the rest, so `nvidia` is in the spec's `excludes`.
+  `cuda_paths.register_cuda_libraries` catches the resulting `ImportError` and returns
+  `[]`, so a GPU machine degrades to CPU rather than failing to start. Remove the exclude
+  to build a GPU bundle.
+
+**The model is not bundled.** faster-whisper fetches it on first run and caches it under
+`HF_HOME`, exactly as the unfrozen app does. That keeps the exe at 96 MB rather than
+several hundred, but the first launch on a new machine needs internet.
+
+## Choosing models
 
 `WHISPER_DEVICE` defaults to `auto`, which uses the GPU when CUDA reports one and the CPU
 otherwise, so the same checkout works on a machine with a card and on one without. Pin it
@@ -179,12 +373,12 @@ to `cpu` or `cuda` only to override that. The pairing is then self-correcting in
 directions: a compute type the device cannot run is downgraded to one it can
 (`config.py:_resolve_compute_type`), and a GPU load that fails anyway — missing CUDA
 libraries, a card too small — falls back to CPU at model construction rather than taking
-the server down (`stt.py`).
+the tool down (`stt.py`).
 
-`WHISPER_MODEL` is the accuracy lever, and it matters more than anything else in the
-pipeline. `tiny` is for development only — it produced every mishearing in the table
-above, including misspelling Atorvastatin as `atorvestat`. Larger models fix the error at
-source, leaving the corrector to do only cosmetic work.
+`WHISPER_MODEL` is the accuracy lever, and it matters more than anything else here. `tiny`
+is for development only — it produced every mishearing in the table above, including
+misspelling Atorvastatin as `atorvestat`. Larger models fix the error at source, leaving
+the corrector to do only cosmetic work.
 
 Measured on an RTX 3050 Laptop (4 GB), transcribing a 20-second clinical note:
 
@@ -196,191 +390,49 @@ Measured on an RTX 3050 Laptop (4 GB), transcribing a 20-second clinical note:
 
 `large-v3` at `int8_float16` fits a 4 GB card with room to spare; `float16` would need
 ~4.7 GB and will not. Note that `small` on GPU beats `tiny` on CPU on both speed and
-accuracy, so there is no reason to run `tiny` outside development.
-
-GPU inference needs the CUDA runtime libraries, which the driver does not supply:
-
-```bash
-pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
-```
-
-Without them the GPU path fails with `Library cublas64_12.dll is not found`, which reads
-like a broken CUDA install rather than a missing package. On Windows `cuda_paths.py`
-registers their DLL directories automatically, since the loader does not search
-site-packages.
-
-On a 4 GB card, Whisper and a 7B LLM do not co-fit in VRAM. They run at different times,
-so the split is Whisper on GPU (continuous during dictation, latency-critical) and the
-LLM on CPU (once, afterwards, where slow is acceptable but out-of-memory is not):
+accuracy, so there is no reason to run `tiny` outside development. Nothing else competes
+for VRAM here, so the largest model the card holds is the right one:
 
 ```
 WHISPER_MODEL=large-v3
 WHISPER_DEVICE=cuda
 WHISPER_COMPUTE_TYPE=int8_float16
-WHISPER_DRAFT_MODEL=small
-WHISPER_DRAFT_DEVICE=cuda
-LLAMACPP_N_GPU_LAYERS=0
 ```
+
+GPU inference needs the CUDA runtime libraries, which the driver does not supply.
+`desktop/requirements.txt` installs them; omit both lines on a CPU-only machine. Without
+them the GPU path fails with `Library cublas64_12.dll is not found`, which reads like a
+broken CUDA install rather than a missing package. On Windows `cuda_paths.py` registers
+their DLL directories automatically, since the loader does not search site-packages.
 
 Device and compute type are validated against each other at startup: a GPU-only compute
 type on a CPU device falls back to a supported one rather than failing at model load, so
 a `.env` written for this machine still works on a CPU-only one.
 
-## Browser extension
-
-`extension/` builds a Chrome/Edge extension that runs the whole pipeline **in the
-browser** — no Python, no server, no CUDA. Install it on a machine and it works there;
-there is nothing to reach over the network and no certificate to accept.
-
-### Install
-
-Build it:
-
-```bash
-npm install
-npm run build:ext          # -> extension/dist, ~23 MB
-```
-
-Then in Chrome or Edge:
-
-1. Open `chrome://extensions` (Edge: `edge://extensions`).
-2. Turn on **Developer mode** — top-right toggle.
-3. Click **Load unpacked** and select the **`extension/dist`** folder. Select the folder
-   itself; do not open it and select the files inside.
-4. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to
-   Clinical Dictation.
-
-To install on a machine without Node, zip `extension/dist` and carry it across —
-`Compress-Archive -Path extension\dist\* -DestinationPath clinical-dictation.zip`. Extract
-it on the other machine and Load unpacked from the extracted folder. The zip is ~5.7 MB;
-Chrome cannot install a `.zip` or an unsigned `.crx` directly, so the folder is the unit
-of installation either way.
-
-### Keys
-
-| Key | Does |
-|---|---|
-| `Alt+S` | open the panel **and start recording** |
-| `Ctrl+Shift+D` | open the panel without recording |
-| `Space` | pause / resume |
-| `Enter` | stop |
-
-Rebind the first two at `chrome://extensions/shortcuts`.
-
-`Alt+S` rather than something with Ctrl+Shift because Chrome keeps most of that space for
-itself — `Ctrl+Shift+T` was tried and Chrome reopened a closed tab instead, which it will
-always do; the browser wins that one and an extension cannot take it.
-
-**Space and Enter are scoped, not global.** They act only while a dictation is running
-*and* focus is not in a text box, a button or a link. They have to be: the flow asks the
-doctor to click into the field they want the note in, and space and Enter are the two most
-overloaded keys on the keyboard — taking them outright would break typing and form
-submission on every page in the browser. Inside a text field, space is a space and Enter
-is a newline. The rule lives in one file, `extension/src/lib/keys.js`, shared by the panel
-and the content script so the two cannot drift, and it is tested — a mistake there does
-not break dictation, it breaks typing everywhere, which nobody would trace back here.
-
-### Using it
-
-1. **Click into the text field you want the note to land in** — the extension remembers
-   the last field you focused, because focus leaves the page the moment you click Stop.
-2. Press **Start dictation** and allow the microphone when Chrome asks. The prompt appears
-   once, for the extension itself.
-3. Speak. Text appears as you go, a sentence or two behind. **Space** or the **Pause**
-   button stops the microphone without ending the note; either continues it again.
-4. Press **Enter** or the **Stop** button, check the transcript and the correction list,
-   edit anything wrong, then press **Insert into page**.
-
-Editing the transcript box takes ownership of it: later text stops overwriting what you
-typed. A review step that silently reverted a doctor's own correction would be worse than
-no review step.
-
-### Why the wait is short
-
-Transcription runs **while you speak**, not after. The recorder cuts the audio at pauses
-and each piece goes to Whisper as it completes, so by the time Stop is pressed only the
-last fragment is left.
-
-| A two-minute dictation | Transcribed live | Left to do at Stop |
-|---|---|---|
-| natural pauses every ~12 s | 10 segments | 1.4 s of audio |
-| long sentences, pause every 20 s | 6 segments | 1.4 s of audio |
-| read aloud with no pauses at all | 5 segments | 5.4 s of audio |
-
-Cutting at pauses rather than on a timer is what makes this safe: a fixed-interval chunker
-slices through the middle of "Atorvastatin" and hands Whisper two fragments neither of
-which recovers it. When someone genuinely does not pause for 24 seconds the cut is forced,
-but it lands on the quietest moment nearby rather than on the boundary.
-
-The panel shows a realtime factor — `2.4× realtime` means Whisper decodes 2.4 seconds of
-audio per second, so it keeps up with speech. Below `1×` the queue falls behind and the
-wait at the end grows; the panel says how many chunks are outstanding, and the fix is a
-smaller model in Settings.
-
-Windows with no speech in them are dropped rather than sent. Whisper answers silence with
-stock subtitle phrases like "Thank you.", so an open microphone in an empty room would
-otherwise put words in the transcript that nobody said.
-
-**First run downloads the model** — around 250 MB on a GPU machine, 85 MB on a CPU one.
-That needs internet once; the browser caches it and every run after is offline. Pick the
-model before the first dictation if you want a different size.
-
-**Restricted pages.** `chrome://` pages, the Chrome Web Store and other extensions' pages
-do not allow content scripts, so Insert cannot reach them. The panel says so and the Copy
-button is the way out.
-
-### CPU and GPU
-
-Whisper runs through transformers.js on **WebGPU where the device has it and the WASM CPU
-backend where it does not**. The panel probes for a real GPU adapter rather than trusting
-`navigator.gpu` to exist, and a WebGPU initialisation failure demotes the session to CPU
-permanently rather than retrying — a card that fails once will fail again, and retrying
-would stall every later dictation behind the same timeout.
-
-| Backend | Default model | First-run download |
-|---|---|---|
-| WebGPU | `small` | ~250 MB |
-| CPU (WASM) | `base` | ~85 MB |
-
-Models are pulled from Hugging Face on first use and cached by the browser; every run
-after that is offline. `turbo` (large-v3-turbo, ~800 MB) is selectable and is the closest
-the browser gets to the server's accuracy.
-
-### What it does *not* carry
-
-Be clear with anyone you hand this to — it is not the web app in a smaller box:
-
-- **No SOAP note generation.** That needs a 7B model, which will not run in a browser tab.
-  The extension produces the corrected transcript; the web app produces the note.
-- **No second-pass re-transcription.** The web app throws its live text away and re-decodes
-  the whole recording with beam search once the doctor stops, because context is what
-  disambiguates a drug name. A browser cannot afford to decode everything twice, so here
-  the streamed segments *are* the transcript.
-- **Lower recognition accuracy than the server.** The server runs large-v3 *and* primes the
-  decoder with all 495 drug names via `hotwords`; transformers.js exposes no hotword
-  biasing and cannot hold large-v3 comfortably. More of the work therefore falls on the
-  correction layer, and the doctor's review of the transcript matters more, not less.
-- **Chrome and Edge only**, version 116+. Extensions do not exist on iOS, and on Android
-  only Firefox and Kiwi support them.
-
-### The correction layer is the same code
-
-`extension/src/lib/` is a port of `server/corrector.py` and `server/vocab/`, not a
-simplification of it — same thresholds, same guards, same 495-drug dictionary compiled
-from the same source files by `scripts/build-vocab.mjs`. Adding a drug to
-`server/vocab/data/drugs.txt` and rebuilding reaches both.
-
-That equivalence is enforced rather than asserted. `extension/test/corrector.test.mjs` is
-`server/test_corrector.py` line for line, and the two implementations were diffed across
-2,981 probes — every drug name, mangled variants, Devanagari, whole sentences — producing
-byte-identical text, corrections, offsets, scores and confidence flags. A wrong correction
-silently swaps one real drug for another, so "close enough" is not a standard worth
-having here.
-
 ## Guards
 
 Everything below was added in response to a failing test or an observed failure, not
 anticipated in design:
+
+- **Loudness cannot tell a good transcription from a bad one; word confidence can.** The
+  first guard was an RMS silence check, and it is not enough. A clean dictation and a
+  badly degraded one measured 0.106 and 0.074 RMS — no threshold separates those. The
+  same recordings scored 0.850 and 0.38 mean per-word probability, which does. Whisper
+  knows when it is guessing and says so per word.
+- **The dangerous failure is a misheard drug, not an invented one.** Dictating over a
+  second voice produced `"Cephalon Automorphine, Metamorphine 500 mg"` — words that were
+  never said, shaped exactly like drug names, aimed straight at a corrector built to snap
+  them onto real ones. It scored 0.38 and was held for confirmation rather than inserted.
+  This is the case the confidence gate exists for.
+- **`vad_filter` is what stops the model talking into an empty room.** Generated silence,
+  white noise and pink noise at room level all transcribe to the empty string, so the
+  classic hallucination-from-silence problem is already handled upstream. The filler-phrase
+  list below is insurance for when VAD lets something through, not a measured failure here.
+- **Known filler phrases are rejected outright.** `"Thank you."`, `"Thanks for watching"`
+  and subtitle credits are Whisper's documented output when handed something that is not
+  speech, and they arrive *confidently* — a confidence gate alone would pass them. The
+  rejection is narrow: only when one of them is the *entire* transcript, so a note that
+  happens to end politely survives.
 
 - **Spans containing digits are never corrected.** A span match on `"Amoxicillin 500"`
   scored high against `"Amoxicillin"` and the substitution *deleted the dose*.
@@ -391,8 +443,6 @@ anticipated in design:
 - **Devanagari is corrected only via the curated alias map.** Fuzzy-matching romanised
   Hindi against an English drug list has no safe threshold — `"में तीन"` ("in three")
   scores 88 against Memantine.
-- **Committed live text must extend the previous prefix verbatim.** Two passes can agree
-  on a *longer* prefix that contradicts settled words, rewriting text already read.
 - **A span may not cross clause punctuation.** `"clopidogrel, and"` scored 87.7 against
   Clopidogrel and the substitution deleted the comma and the conjunction with it. The
   match was right about the drug and wrong about the text — the same failure as the digit
@@ -401,56 +451,56 @@ anticipated in design:
   matcher reached for the nearest thing that was and rewrote it to *Atropine* at 83.3.
   Terms a doctor says constantly that are not drugs have to be listed explicitly, or the
   matcher treats their absence as an invitation.
-- **Every medication in a note is checked back against the transcript.** The prompt tells
-  the model not to invent drugs; this is what notices when it did anyway, since a
-  fabricated entry is indistinguishable from a real one.
-- **Narrative sections are checked too, and dosing frequencies are cross-checked.** Given
-  only a prescription and no history, Qwen2.5-3B wrote `"cough, fever"` into Subjective,
-  left `not_captured` empty, and rendered a `TDS` order as `"twice daily"` in the Plan.
-  Prose fabrication is the likelier failure of the two — a blank section invites the model
-  to write something plausible, whereas a drug name is a specific token it has less reason
-  to invent.
-
-### On model size
-
-The prompt constrains but does not prevent fabrication, which is why the verification
-layer exists. **Qwen2.5-3B fabricates reproducibly** — it invented the same two symptoms
-on independent runs. Use a 7B-class model (the default) and treat the guards as the
-backstop rather than the primary defence.
 
 ## Tests
 
-```bash
+```powershell
 cd server
 venv\Scripts\python.exe test_corrector.py     # correction, incl. must-not-corrupt cases
-venv\Scripts\python.exe test_streaming.py     # LocalAgreement-2 commit policy
-venv\Scripts\python.exe test_note_builder.py  # fabrication detection
-venv\Scripts\python.exe test_app.py           # startup, HTTP surface, device resolution
 
-npm run test:ext                              # the JS port + the live-audio cut policy
+cd ..
+server\venv\Scripts\python.exe -m desktop.test_keys     # the global chord, incl. Ctrl+Win+Left
+server\venv\Scripts\python.exe -m desktop.test_guards   # hallucination and confidence guards
 ```
 
 The negative cases matter more than the positive ones. A missed correction leaves the
 doctor's own words on screen; a wrong one silently substitutes a drug with no signal.
 
+## What is still in server/
+
+`desktop/pipeline.py` imports exactly four things from `server/`: `config.py`,
+`corrector.py`, `stt.py` and `vocab/` (plus `cuda_paths.py`, which `stt.py` imports for
+its side effect). Those are the backend, and they stay.
+
+The rest of `server/` belonged to the web app and is now unused by anything here:
+
+| File | Was for |
+|---|---|
+| `main.py` | The REST + WebSocket API |
+| `streaming.py`, `test_streaming.py` | Rolling buffer and the LocalAgreement-2 commit policy for live draft text |
+| `note_builder.py`, `test_note_builder.py` | Transcript → SOAP JSON, with a fabrication check |
+| `llm_provider.py`, `response_provider.py` | Swappable LLM backends (llama.cpp, Ollama) |
+| `tts.py` | Speech synthesis for the browser client |
+| `make_cert.py` | Self-signed certificates, so `getUserMedia` had a secure context |
+| `test_app.py` | Startup, HTTP surface and device resolution |
+
+They are kept rather than deleted because the note builder and its guards are the part
+hardest to rebuild, and nothing is paid for leaving them on disk — `desktop/` never
+imports them and `desktop/requirements.txt` never installs their dependencies. Delete the
+table above if the SOAP note is not coming back.
+
 ## Status
 
-Verified end to end: capture, streaming, transcription, correction, note generation, the
-API, and the WebSocket protocol — against synthesised speech and a real local LLM.
-The browser UI has been run against a live backend. GPU inference works: `large-v3` at
-`int8_float16` and the `small` draft model both load and run on an RTX 3050 Laptop (4 GB).
-
-Note generation on CPU with the 3B model measures ~6 s to load and 16–27 s per note; the
-7B is slower and is still the recommendation.
+Verified end to end for the desktop path: capture, transcription, correction, the
+confidence and hallucination guards, the global chord and insertion — against synthesised
+speech. GPU inference works: `large-v3` at `int8_float16` loads and runs on an RTX 3050
+Laptop (4 GB).
 
 Not yet verified:
 
 - **Real human speech.** Testing used Windows SAPI audio, which is unnaturally clean.
 - **Hindi and Marathi audio.** The Devanagari correction path is unit-tested; Whisper
   actually transcribing Hindi or Marathi speech is not.
-- **The extension in a browser.** It builds clean and its correction layer is proven
-  identical to the server's, but the panel has not been loaded into Chrome — WebGPU model
-  load, microphone capture and insert-into-page are untested against a real page.
 
 ## Not present
 

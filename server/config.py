@@ -12,9 +12,22 @@ configured independently.
 """
 
 import os
+import sys
 from pathlib import Path
 
-SERVER_DIR = Path(__file__).parent
+if getattr(sys, "frozen", False):
+    # PyInstaller. Bundled data is unpacked to a temporary directory that is
+    # deleted when the process exits, which is fine for the vocabulary -- it is
+    # read-only and rebuilt every run. It is not fine for .env: settings edited
+    # there would vanish on restart, and the file would be unreachable inside a
+    # one-file exe anyway. So config is read from beside the executable, which
+    # is the only location that survives.
+    SERVER_DIR = Path(sys._MEIPASS)
+    CONFIG_DIR = Path(sys.executable).parent
+else:
+    SERVER_DIR = Path(__file__).parent
+    CONFIG_DIR = SERVER_DIR
+
 PROJECT_ROOT = SERVER_DIR.parent
 VOCAB_DATA_DIR = SERVER_DIR / "vocab" / "data"
 
@@ -41,7 +54,7 @@ def _load_dotenv(path: Path) -> None:
             os.environ[key] = value
 
 
-_load_dotenv(SERVER_DIR / ".env")
+_load_dotenv(CONFIG_DIR / ".env")
 
 
 def _env(key: str, default: str) -> str:
