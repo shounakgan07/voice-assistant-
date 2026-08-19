@@ -1,0 +1,46 @@
+{
+  "template_id": "MR_WHOLE_SPINE",
+  "name": "MRI Whole Spine",
+  "modality": "MR",
+  "body_part": "Whole Spine",
+  "examinations": [
+    "MRI Whole Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "MRI of brain has been performed by using T1W axial, T1W sag, T2WI FLAIR axial, T2WI gradient echo and T2W coronal sequences and post contrast T1W FS."
+    ],
+    "findings": [
+      "No shift of midline structures seen."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "MR__Dandy walker malformation.txt"
+}

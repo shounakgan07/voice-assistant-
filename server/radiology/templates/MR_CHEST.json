@@ -1,0 +1,50 @@
+{
+  "template_id": "MR_CHEST",
+  "name": "MRI Chest",
+  "modality": "MR",
+  "body_part": "Chest",
+  "examinations": [
+    "MRI Chest"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [
+    "Myocardial Viability Scans",
+    "Dynamic Perfusion Scan"
+  ],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar ECG gated cine cardiac MRI has been performed ."
+    ],
+    "findings": [
+      "No filling defect is noted in any of the chambers.",
+      "There is uniform enhancement of both ventricular walls on dynamic scan with no hypo enhancement seen in early phase."
+    ]
+  },
+  "exemplar_count": 4,
+  "example_source": "MR__ebstein anomaly.txt"
+}

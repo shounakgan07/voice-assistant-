@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_TEMPORAL_BONE",
+  "name": "X-Ray Temporal Bone",
+  "modality": "CR",
+  "body_part": "Temporal Bone",
+  "examinations": [
+    "X-Ray Temporal Bone"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 5,
+  "example_source": "CR__MASTOIDS.txt"
+}

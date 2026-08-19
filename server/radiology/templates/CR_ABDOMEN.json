@@ -1,0 +1,45 @@
+{
+  "template_id": "CR_ABDOMEN",
+  "name": "X-Ray Abdomen",
+  "modality": "CR",
+  "body_part": "Abdomen",
+  "examinations": [
+    "X-Ray Abdomen"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "There is no free intraperitoneal gas.",
+      "The gas filled jejunal/ileal/colonic loops show normal pattern.",
+      "No abnormal soft tissue shadow or calcification is seen."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "CR__IVP.txt"
+}

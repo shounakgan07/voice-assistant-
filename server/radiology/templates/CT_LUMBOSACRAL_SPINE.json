@@ -1,0 +1,40 @@
+{
+  "template_id": "CT_LUMBOSACRAL_SPINE",
+  "name": "CT Lumbosacral Spine",
+  "modality": "CT",
+  "body_part": "Lumbosacral Spine",
+  "examinations": [
+    "CT Lumbosacral Spine",
+    "NECT Lumbosacral Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 3,
+  "example_source": "CT__RENAL TRANSPLANT DONOR.txt"
+}

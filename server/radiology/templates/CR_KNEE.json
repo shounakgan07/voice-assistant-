@@ -1,0 +1,36 @@
+{
+  "template_id": "CR_KNEE",
+  "name": "X-Ray Knee",
+  "modality": "CR",
+  "body_part": "Knee",
+  "examinations": [
+    "X-Ray Knee"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "The bony architexture is normal.",
+      "The articular margins are well defined.",
+      "There is no evidence of joint effusion.",
+      "No loose bodies are seen.",
+      "No abnormal soft tissue calcification is noted.",
+      "No focal bone lesion of fracture is noted."
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CR__knee oa.txt"
+}

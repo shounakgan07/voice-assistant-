@@ -1,0 +1,39 @@
+{
+  "template_id": "MR_ELBOW",
+  "name": "MRI Elbow",
+  "modality": "MR",
+  "body_part": "Elbow",
+  "examinations": [
+    "MRI Elbow"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 3,
+  "example_source": "MR__Instability.txt"
+}

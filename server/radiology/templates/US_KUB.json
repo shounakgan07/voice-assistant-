@@ -1,0 +1,49 @@
+{
+  "template_id": "US_KUB",
+  "name": "Ultrasound KUB",
+  "modality": "US",
+  "body_part": "KUB",
+  "examinations": [
+    "USG KUB"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 6
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 6
+    }
+  ],
+  "field_labels": [
+    "Right Kidney",
+    "Left Kidney",
+    "Pre Void Volume",
+    "Post Void Volume",
+    "Prostate"
+  ],
+  "standard_lines": {
+    "findings": [
+      "No evidence of hydronephrosis,hydroureter or calculus.",
+      "Left Kidney: Measures X cm, MPPT- normal in shape, echotexture and cortico-medullary junction.",
+      "Urinary Bladder - distended with smooth & regular outline."
+    ],
+    "impression": [
+      "USG KUB study reveals,",
+      "No significant abnormality."
+    ]
+  },
+  "exemplar_count": 6,
+  "example_source": "US__Abdo_ KUB.txt"
+}

@@ -1,0 +1,37 @@
+{
+  "template_id": "CR_PELVIS",
+  "name": "X-Ray Pelvis",
+  "modality": "CR",
+  "body_part": "Pelvis",
+  "examinations": [
+    "X-Ray Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "The bones of the pelvis and both hip joints show normal architexture and alignment.",
+      "The hip joint space is normal on side.",
+      "The articular margins are normal.",
+      "No soft tissue mass or calcification is seen.",
+      "There is no evidence of fracture.",
+      "No evidence of loose bodies or joint effusion is noted.",
+      "The sacroiliac joints are normal."
+    ]
+  },
+  "exemplar_count": 4,
+  "example_source": "DX__DDH.txt"
+}

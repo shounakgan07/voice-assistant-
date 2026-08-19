@@ -1,0 +1,51 @@
+{
+  "template_id": "MR_ABDOMEN_AND_PELVIS",
+  "name": "MRI Abdomen and Pelvis",
+  "modality": "MR",
+  "body_part": "Abdomen and Pelvis",
+  "examinations": [
+    "MRI Abdomen and Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 8
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 9
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar mutiecho MRI of abdomen and pelvis has been performed using T1WI axial, T2WI saggital , T2W axial and T2W coronal and HASTE coronal and HASTE axial sequences.",
+      "Screening USG was done to confirm the MRI findings."
+    ],
+    "findings": [
+      "Pancreas appears normal in anatomic configuration and signal intensity.",
+      "Bladder distended & appears normal.",
+      "Both kidneys appear normal.",
+      "No hydronephrosis or hydroureter is seen.",
+      "Both ureters appear normal in course and caliber."
+    ]
+  },
+  "exemplar_count": 9,
+  "example_source": "MR__HYDATID CYST.txt"
+}

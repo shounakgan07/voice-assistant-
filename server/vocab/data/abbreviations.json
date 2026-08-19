@@ -100,7 +100,7 @@
     "kft": {"canonical": "KFT", "expansion": "kidney function test"},
     "tft": {"canonical": "TFT", "expansion": "thyroid function test"},
     "ecg": {"canonical": "ECG", "expansion": "electrocardiogram"},
-    "echo": {"canonical": "ECHO", "expansion": "echocardiogram"},
+    "_comment_echo": "echo was removed: in radiology it is a pulse sequence (gradient echo, spin echo, echo time), not an echocardiogram, and canonicalising it produced \"T2Wi gradient ECHO\" in a real MRI report.",
     "usg": {"canonical": "USG", "expansion": "ultrasonography"},
     "cxr": {"canonical": "CXR", "expansion": "chest X-ray"},
     "ct": {"canonical": "CT", "expansion": "computed tomography"},

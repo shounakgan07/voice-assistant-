@@ -1,0 +1,59 @@
+{
+  "template_id": "CT_KUB",
+  "name": "CT KUB",
+  "modality": "CT",
+  "body_part": "KUB",
+  "examinations": [
+    "CECT KUB",
+    "NECT KUB"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 6
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 6
+    }
+  ],
+  "field_labels": [
+    "Right Kidney",
+    "Left Kidney"
+  ],
+  "standard_lines": {
+    "findings": [
+      "Both kidneys are normal in enhancement pattern and excretory function.",
+      "Urinary bladder is distended and appears normal.",
+      "No evidence of any calculus seen.",
+      "Gall bladder is distended and normal.",
+      "Visualized bowel loops appear normal.",
+      "No Evidence of free fluid and abdominal lymphadenopathy seen."
+    ],
+    "impression": [
+      "CECT intravenous urography study reveals,",
+      "Normally enhancing and excreting bilateral kidneys."
+    ],
+    "technique": [
+      "Coronal and sagittal reconstruction done using volume data."
+    ]
+  },
+  "exemplar_count": 6,
+  "example_source": "CT__renal angiogram.txt"
+}

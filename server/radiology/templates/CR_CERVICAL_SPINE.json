@@ -1,0 +1,45 @@
+{
+  "template_id": "CR_CERVICAL_SPINE",
+  "name": "X-Ray Cervical Spine",
+  "modality": "CR",
+  "body_part": "Cervical Spine",
+  "examinations": [
+    "X-Ray Cervical Spine"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "The cervical lordosis is normal.",
+      "No focal bone lesion is seen.",
+      "The intervertebral disc spaces are normal.",
+      "No spondylolysis or spondylolisthesis is noted.",
+      "The pedicles, laminae, spinous and transverse processes are normal.",
+      "No evidence of osteophytes are seen.",
+      "The prevertebral and pretracheal tissue spaces are normal.",
+      "No abnormal paravertebral soft tissue shadow is seen.",
+      "No abnormal soft tissue calcification is seen.",
+      "The atlanto axial junction is normal.",
+      "No bony cervical ribs are noted."
+    ],
+    "impression": [
+      "Normal X-Ray of cervical spine.",
+      "No focal bone lesion, fracture or bony cervical rib is noted."
+    ]
+  },
+  "exemplar_count": 4,
+  "example_source": "CR__CEVICAL SPINE.txt"
+}

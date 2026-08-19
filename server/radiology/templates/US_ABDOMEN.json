@@ -1,0 +1,69 @@
+{
+  "template_id": "US_ABDOMEN",
+  "name": "Ultrasound Abdomen",
+  "modality": "US",
+  "body_part": "Abdomen",
+  "examinations": [
+    "USG Abdomen"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 7
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 23
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 20
+    }
+  ],
+  "field_labels": [
+    "Liver",
+    "Common Bile Duct",
+    "Portal Vein",
+    "Gall Bladder",
+    "Spleen",
+    "Pancreas",
+    "Right Kidney",
+    "Left Kidney",
+    "Urinary Bladder",
+    "Pelvis",
+    "Miscellaneous"
+  ],
+  "standard_lines": {
+    "findings": [
+      "LIVER: Normal in size, shape and echotexture.",
+      "Ultrasound of Abdomen",
+      "No focal lesion is seen.",
+      "Common bile duct: Visualized common bile duct appears normal in course and calibre.",
+      "Portal vein: Normal at porta.",
+      "Hepatic veins are normal.",
+      "Gall bladder: Distended.",
+      "No evidence of calculi/polyp noted within.",
+      "Spleen: Normal in size and echotexture.",
+      "Pancreas: Head, body and tail appears normal in size and echotexture.",
+      "Right Kidney: normal in shape, echotexture and cortico-medullary junction.",
+      "No evidence of hydronephrosis, hydroureter or calculus.",
+      "Left Kidney:, normal in shape, echotexture and cortico-medullary junction.",
+      "Urinary Bladder: Distended, normal.",
+      "Pelvis: Prostate is seen.",
+      "It is normal in size and echotexture.",
+      "No lymphadenopathy is seen.",
+      "Bowel appears unremarkable."
+    ],
+    "impression": [
+      "No significant abnormality"
+    ]
+  },
+  "exemplar_count": 24,
+  "example_source": "US__Renal doppler final.txt"
+}

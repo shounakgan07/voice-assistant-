@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_COCCYX",
+  "name": "X-Ray Coccyx",
+  "modality": "CR",
+  "body_part": "Coccyx",
+  "examinations": [
+    "X-Ray Coccyx"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__COCCYX.txt"
+}

@@ -1,0 +1,53 @@
+{
+  "template_id": "CT_CHEST",
+  "name": "CT Chest",
+  "modality": "CT",
+  "body_part": "Chest",
+  "examinations": [
+    "CECT Chest",
+    "CT Chest",
+    "NECT Chest"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 23
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 25
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 30
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 30
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Coronal and sagittal reconstruction done using volume data."
+    ],
+    "findings": [
+      "No acute infiltrates , consolidation or pleural effusion at present .",
+      "Tracheo bronchial tree appears normal",
+      "Mediastinal and great vessels appear normal.",
+      "Bilateral pleural spaces are clear",
+      "Visualized part of liver spleen and kidneys appear normal.",
+      "Visualized part of the spine appears normal."
+    ]
+  },
+  "exemplar_count": 31,
+  "example_source": "CT__cardiac congenital.txt"
+}

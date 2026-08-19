@@ -1,0 +1,30 @@
+{
+  "template_id": "US_SCROTUM",
+  "name": "Ultrasound Scrotum",
+  "modality": "US",
+  "body_part": "Scrotum",
+  "examinations": [
+    "USG Scrotum"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Usg Scrotum",
+    "Date"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__hydrocele.txt"
+}

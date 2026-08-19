@@ -1,0 +1,42 @@
+{
+  "template_id": "US_WRIST",
+  "name": "Ultrasound Wrist",
+  "modality": "US",
+  "body_part": "Wrist",
+  "examinations": [
+    "USG Wrist",
+    "Ultrasound Wrist"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Arterial",
+    "Venous",
+    "Deep",
+    "Superficial",
+    "Cross Sectional Areas Of Median Nerve",
+    "Right",
+    "Left"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__AV FISTULA.txt"
+}

@@ -1,0 +1,38 @@
+{
+  "template_id": "US_LOWER_LIMB",
+  "name": "Ultrasound Lower Limb",
+  "modality": "US",
+  "body_part": "Lower Limb",
+  "examinations": [
+    "Ultrasound Lower Limb"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 11
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 10
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings_and_impression": [
+      "ATV & PTV show colourflow on distal augmentation.",
+      "No e/o thrombus at present scan."
+    ]
+  },
+  "exemplar_count": 11,
+  "example_source": "US__arterial doppler detail.txt"
+}

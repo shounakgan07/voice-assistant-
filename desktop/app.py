@@ -15,7 +15,7 @@ import os
 import queue
 import threading
 
-from . import audio, inject, pipeline, refine, review
+from . import audio, inject, layout, pipeline, refine, report_review, review
 from .keys import ChordListener, ChordSpec
 from .overlay import Overlay
 from .tray import Tray
@@ -24,6 +24,25 @@ from .win32 import foreground_title
 log = logging.getLogger("desktop.app")
 
 IDLE, RECORDING, WORKING = "idle", "recording", "busy"
+
+# DESKTOP_MODE
+#
+#   dictation   what this tool has always done: correct the transcript and put
+#               it in the field. Unchanged, and the default.
+#   radiology   sort the dictation into the department's report template and
+#               show it for approval first.
+#   auto        radiology when a DICOM viewer has told us which study is open,
+#               dictation when it has not.
+#   trigger     radiology only when the doctor asks for a format by name --
+#               "refer the CT format" -- and plain dictation otherwise. The
+#               instruction is cut out of the transcript before the report is
+#               built, so it is never read back as a finding.
+#
+# `auto` is the setting that makes one hotkey serve both jobs. A radiologist
+# reading a scan gets a structured report; the same person dictating a letter
+# five minutes later gets their text, because no study is open. Nothing about
+# the mode changes what the microphone, Whisper or the corrector do.
+DICTATION, RADIOLOGY, AUTO, TRIGGER = "dictation", "radiology", "auto", "trigger"
 
 
 def _env(key: str, default: str) -> str:
@@ -47,6 +66,16 @@ class DictationApp:
         # Whisper's own "this segment is not speech" estimate. Real dictation
         # measured 0.003 here, so 0.6 is nowhere near the speech distribution.
         self.max_no_speech = float(_env("DESKTOP_MAX_NO_SPEECH", "0.6"))
+        self.mode = _env("DESKTOP_MODE", DICTATION).lower()
+        # Dictate in any language Whisper decodes, report in English. Off by
+        # default: it makes the transcript a model output rather than a record
+        # of what was said, which weakens every guard that checks the report
+        # against it. See pipeline.run.
+        self.translate = _env("DESKTOP_TRANSLATE", "off").lower() in ("on", "1", "true", "yes")
+        # Lay a plain dictation out as text a person would have typed: one line
+        # per medicine, bullets where the doctor asked for them. Layout only
+        # moves words; see desktop/layout.py.
+        self.layout = _env("DESKTOP_LAYOUT", "on").lower() in ("on", "1", "true", "yes")
 
         self.state = IDLE
         self._lock = threading.Lock()
@@ -175,7 +204,7 @@ class DictationApp:
             self.tray.notify("Nothing heard", "No speech was detected, so nothing was typed.")
             return
 
-        result = pipeline.run(clip, self.language)
+        result = pipeline.run(clip, self.language, translate=self.translate)
         text = result["transcript"].strip()
         if not text:
             self.tray.notify("Nothing heard", "The transcript came back empty.")
@@ -194,6 +223,9 @@ class DictationApp:
             self.tray.notify("Nothing heard", "That did not sound like speech, so nothing was inserted.")
             return
 
+        if result.get("original_transcript"):
+            log.info("spoken (%s): %s", result.get("spoken_language"),
+                     result["original_transcript"])
         log.info("raw: %s", result["raw_transcript"])
         log.info("corrected: %s (confidence %.2f)", text, result["confidence"])
 
@@ -207,10 +239,33 @@ class DictationApp:
         # doctor to check a dose -- and be unclickable while doing it.
         self.overlay.hide()
 
-        text = self._maybe_review(text, result)
-        if text is None:
-            log.info("discarded")
-            return
+        requested = None
+        if self.mode == TRIGGER:
+            from radiology import trigger as trigger_module
+
+            requested = trigger_module.find(text)
+            if requested:
+                # The instruction is not a finding. Cutting it here means
+                # nothing downstream -- corrector, model, guards, report --
+                # ever sees "refer the CT format" as something said about the
+                # patient.
+                text = requested.transcript
+
+        if requested or self._radiology_wanted():
+            text = self._radiology_report(text, result, requested)
+            if text is None:
+                log.info("discarded")
+                return
+        else:
+            if self.layout:
+                # Before the review window, so what the doctor approves is what
+                # gets inserted -- and so they see the layout rather than
+                # discovering it after the fact.
+                text = layout.format_dictation(text)
+            text = self._maybe_review(text, result)
+            if text is None:
+                log.info("discarded")
+                return
 
         if not inject.restore_target(self._target):
             # Pasting into whatever happens to be in front instead is how a
@@ -218,6 +273,82 @@ class DictationApp:
             self.tray.notify("Could not reach the field", "The window you dictated into is gone; nothing was inserted.")
             return
         inject.insert(text, self.insert_method)
+
+    # -- radiology ---------------------------------------------------------
+
+    def _radiology_wanted(self) -> bool:
+        """Whether this dictation should become a structured report.
+
+        Under `auto` the question is whether a viewer has told us which study
+        is open. That is the honest test: a report needs an examination to be a
+        report of, and inferring one from the words alone would mean every
+        dictation containing "chest" got filed as a chest report.
+        """
+        if self.mode == RADIOLOGY:
+            return True
+        # In trigger mode a report is produced only when one was asked for, and
+        # that decision is made from the transcript rather than here.
+        if self.mode != AUTO:
+            return False
+        try:
+            from radiology import dicom_context
+
+            return not dicom_context.get_provider().current().is_empty()
+        except Exception:
+            log.exception("could not read the study context; staying in dictation mode")
+            return False
+
+    def _radiology_report(self, text: str, result: dict | None = None,
+                          requested=None) -> str | None:
+        """Generate a draft report and show it for approval.
+
+        Every failure here falls back to the corrected transcript rather than
+        losing the dictation. The radiology path is an addition to a tool that
+        already worked, and a doctor who has just spoken for ninety seconds is
+        owed their words even when the report model is missing, slow to load or
+        broken.
+        """
+        try:
+            from radiology import engine as radiology_engine
+        except Exception:
+            log.exception("radiology engine unavailable; inserting the transcript")
+            return text
+
+        self.tray.set_state(WORKING, "Building the report...")
+        try:
+            draft = radiology_engine.generate(
+                text,
+                spoken=(result or {}).get("original_transcript"),
+                spoken_language=(result or {}).get("spoken_language"),
+                forced_modality=requested.modality if requested else None,
+            )
+        except Exception:
+            log.exception("report generation failed; inserting the transcript")
+            self.tray.notify("Report failed",
+                             "The transcript was kept and will be inserted instead.")
+            return text
+
+        if not draft.ok:
+            # A draft that could not be built is not a reason to lose the
+            # dictation: the doctor gets the transcript, and the reason.
+            log.info("no report: %s", draft.reason)
+            self.tray.notify("No report generated", f"{draft.reason} Inserting the transcript.")
+            return text
+
+        title = foreground_title(self._target) if self._target else ""
+
+        def regenerate(template_id: str | None = None, exemplar_source: str | None = None):
+            return radiology_engine.generate(text, study=draft.study,
+                                             template_id=template_id,
+                                             exemplar_source=exemplar_source,
+                                             spoken=draft.spoken,
+                                             spoken_language=draft.spoken_language,
+                                             forced_modality=requested.modality if requested else None)
+
+        # Always shown. A structured report is a document the doctor signs, and
+        # inserting one they have not read -- however well every check went --
+        # is not a thing this tool does.
+        return report_review.confirm(draft, regenerate=regenerate, target_title=title)
 
     def _maybe_review(self, text: str, result) -> str | None:
         flagged = result["needs_review"]

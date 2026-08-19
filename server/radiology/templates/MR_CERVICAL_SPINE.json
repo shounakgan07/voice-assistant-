@@ -1,0 +1,51 @@
+{
+  "template_id": "MR_CERVICAL_SPINE",
+  "name": "MRI Cervical Spine",
+  "modality": "MR",
+  "body_part": "Cervical Spine",
+  "examinations": [
+    "MRI Cervical Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 15
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 15
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 15
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 15
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar mutiecho MRI of cervical spine has been performed using T1WI, T2WI saggital, T2WI axial and T2WI gradient sequences.",
+      "Whole spine screening has been performed with T2W sag sequence."
+    ],
+    "findings_and_impression": [
+      "Rest of the intervertebral discs, ligamentum flavum, facetal joint and vertebral bodies appear normal.",
+      "Anterior and posterior longitudinal ligaments and interspinous ligaments appear normal in thickness and intensity.",
+      "The spinal canal dimensions at disc levels are as follows;",
+      "Atlanto – axial & cervicomedullary junction appear normal.",
+      "Spinal cord ends at L1 vertebral level and shows normal anatomical configuration and signal intensity."
+    ]
+  },
+  "exemplar_count": 15,
+  "example_source": "MR__CX SPINE NEW.txt"
+}

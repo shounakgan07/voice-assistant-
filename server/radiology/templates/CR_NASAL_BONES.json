@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_NASAL_BONES",
+  "name": "X-Ray Nasal Bones",
+  "modality": "CR",
+  "body_part": "Nasal Bones",
+  "examinations": [
+    "X-Ray Nasal Bones"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__NASAL BONES.txt"
+}

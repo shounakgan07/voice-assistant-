@@ -1,0 +1,43 @@
+{
+  "template_id": "MR_ANKLE",
+  "name": "MRI Ankle",
+  "modality": "MR",
+  "body_part": "Ankle",
+  "examinations": [
+    "MRI Ankle"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Rest of the visualized soft tissue appears normal."
+    ]
+  },
+  "exemplar_count": 4,
+  "example_source": "MR__actinomycosis OF ANKLE.txt"
+}

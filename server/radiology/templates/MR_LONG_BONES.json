@@ -1,0 +1,39 @@
+{
+  "template_id": "MR_LONG_BONES",
+  "name": "MRI Long Bones",
+  "modality": "MR",
+  "body_part": "Long Bones",
+  "examinations": [
+    "MRI Long Bones"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 3,
+  "example_source": "MR__tendon xanthomas.txt"
+}

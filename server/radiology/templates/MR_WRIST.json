@@ -1,0 +1,57 @@
+{
+  "template_id": "MR_WRIST",
+  "name": "MRI Wrist",
+  "modality": "MR",
+  "body_part": "Wrist",
+  "examinations": [
+    "MRI Wrist"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 6
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar MRI of left wrist has been performed by using T1W, T2W, DESS and STIR sequences."
+    ],
+    "findings": [
+      "Scapholunate and Luno-triquteral ligaments appear normal.",
+      "Triangular fibro cartilage complex (Triangular fibro cartilage, dorsal and volar radio-ulnar collateral ligaments, meniscus homologue, ulnar collateral ligament, extensor Carpi ulnaris and its tendon sheath) appear unremarkable.",
+      "Extensor tendons i.e.",
+      "Abductor pollicis longus, Extensor pollicis bravis.",
+      "Extensor carpi radialis longus and bravis",
+      "Extensor pollicis longus",
+      "Extensor digitorum and indices",
+      "Extensor digiti minimi.",
+      "Median nerve and ulnar nerve appears normal.",
+      "Extensor carpi ulnaris, appear unremarkable.",
+      "Bony alignment appears normal.",
+      "Carpal bones, visualized radius and ulna appear normal."
+    ]
+  },
+  "exemplar_count": 6,
+  "example_source": "MR__benign spindle cell tumor.txt"
+}

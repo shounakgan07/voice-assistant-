@@ -1,0 +1,34 @@
+{
+  "template_id": "US_OBSTETRIC",
+  "name": "Ultrasound Obstetric",
+  "modality": "US",
+  "body_part": "Obstetric",
+  "examinations": [
+    "USG Obstetric",
+    "Ultrasound Obstetric"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 6
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 10
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 7
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 10,
+  "example_source": "US__usg obs routine TWINS.txt"
+}

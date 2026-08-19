@@ -1,0 +1,53 @@
+{
+  "template_id": "US_CHEST",
+  "name": "Ultrasound Chest",
+  "modality": "US",
+  "body_part": "Chest",
+  "examinations": [
+    "USG Chest",
+    "Ultrasound Chest"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [
+    "Liver",
+    "Common Bile Duct",
+    "Portal Vein",
+    "Gall Bladder",
+    "Spleen",
+    "Pancreas",
+    "Right Kidney",
+    "Left Kidney",
+    "Urinary Bladder",
+    "Pelvis",
+    "Miscellaneous"
+  ],
+  "standard_lines": {
+    "findings": [
+      "No focal lesion is seen."
+    ],
+    "impression": [
+      "No significant abnormality"
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "US__FETAL ECHO _ATT WITH MAIN REPORT_.txt"
+}

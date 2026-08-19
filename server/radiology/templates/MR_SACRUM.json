@@ -1,0 +1,39 @@
+{
+  "template_id": "MR_SACRUM",
+  "name": "MRI Sacrum",
+  "modality": "MR",
+  "body_part": "Sacrum",
+  "examinations": [
+    "MRI Sacrum"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "MR__SI joint.txt"
+}

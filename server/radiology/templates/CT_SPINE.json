@@ -1,0 +1,57 @@
+{
+  "template_id": "CT_SPINE",
+  "name": "CT Spine",
+  "modality": "CT",
+  "body_part": "Spine",
+  "examinations": [
+    "CT Spine",
+    "NECT Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 7
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Coronal and sagittal reconstruction was done using volume data."
+    ],
+    "findings_and_impression": [
+      "No evidence of any fractures.",
+      "The vertebrae show normal alignment.",
+      "The lumbar lordosis is normal.",
+      "The vertebrae show normal architexture.",
+      "No focal bone lesion is seen.",
+      "The intervertebral disc spaces are normal.",
+      "No spondylolysis or spondylolisthesis is noted.",
+      "The pedicles, laminae, spinous and transverse processes are normal.",
+      "No evidence of osteophytes are seen.",
+      "No abnormal paravertebral soft tissue shadow is seen.",
+      "The sacrum and sacroiliac joint show normal alignment and architexture."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "CT__sleep apnea.txt"
+}

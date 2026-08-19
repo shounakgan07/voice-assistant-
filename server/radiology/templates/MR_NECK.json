@@ -1,0 +1,46 @@
+{
+  "template_id": "MR_NECK",
+  "name": "MRI Neck",
+  "modality": "MR",
+  "body_part": "Neck",
+  "examinations": [
+    "MRI Neck"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar multiecho MRI of hip has been performed using T1WI, T2WI & STIR sequences."
+    ],
+    "findings": [
+      "Bilateral articular margins appear normal."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "MR__septic arthritis.txt"
+}

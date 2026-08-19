@@ -1,0 +1,31 @@
+{
+  "template_id": "CR_LOWER_LIMB",
+  "name": "X-Ray Lower Limb",
+  "modality": "CR",
+  "body_part": "Lower Limb",
+  "examinations": [
+    "X-Ray Lower Limb"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [
+    "Right",
+    "Left",
+    "Femoral Length"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 3,
+  "example_source": "DX__scanogram-sm.txt"
+}

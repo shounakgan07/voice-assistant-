@@ -1,0 +1,55 @@
+{
+  "template_id": "CT_BRAIN",
+  "name": "CT Brain",
+  "modality": "CT",
+  "body_part": "Brain",
+  "examinations": [
+    "CECT Brain",
+    "CT Brain",
+    "NECT Brain"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 14
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 14
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 16
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 15
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Serial axial sections of the brain were studied.",
+      "Coronal and sagittal reconstruction was done using volume data."
+    ],
+    "findings": [
+      "Ventricular system, cortical sulci and basal cisterns appear normal.",
+      "No evidence of midline shift.",
+      "Posterior fossa structures appear normal."
+    ],
+    "findings_and_impression": [
+      "Rest of the Brain parenchyma appears normal in attenuation pattern.",
+      "No evidence of midline shift."
+    ]
+  },
+  "exemplar_count": 15,
+  "example_source": "CT__CSF Rhinorhia.txt"
+}

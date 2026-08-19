@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_KUB",
+  "name": "X-Ray KUB",
+  "modality": "CR",
+  "body_part": "KUB",
+  "examinations": [
+    "X-Ray KUB"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 4,
+  "example_source": "CR__ABDOMEN  _KUB.txt"
+}

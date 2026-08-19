@@ -1,0 +1,46 @@
+{
+  "template_id": "MR_PELVIS",
+  "name": "MRI Pelvis",
+  "modality": "MR",
+  "body_part": "Pelvis",
+  "examinations": [
+    "MRI Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 7
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 6
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 7
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 7
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Bladder distended & appears normal."
+    ],
+    "impression": [
+      "MRI of pelvis reveals ,"
+    ]
+  },
+  "exemplar_count": 7,
+  "example_source": "MR__endometrial ca.txt"
+}

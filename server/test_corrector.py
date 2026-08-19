@@ -157,6 +157,42 @@ check("correction offsets point at the right text",
       f"text={_offsets.text!r} corrections={[(c.corrected, c.start, c.end) for c in _offsets.corrections]}")
 
 # --------------------------------------------------------------------------
+# Radiology dictation must not be turned into a prescription
+# --------------------------------------------------------------------------
+#
+# Every case below was produced by this corrector on a real 3-minute MRI brain
+# dictation, applied, and pasted into the doctor's document. They are the exact
+# failure the module docstring calls the most dangerous thing this codebase
+# could do -- a real drug name replacing a real anatomical word -- and they
+# happened because the accept threshold sat at 82 while these scored 82 to 85.5.
+
+expect_unchanged("collection is not Colchicine",
+                 "Minimal collection is seen in right middle ear and mastoid air cells.")
+expect_unchanged("normal in is not Normal saline",
+                 "Brain parenchyma otherwise appears normal in signal intensity.")
+expect_unchanged("echo is a pulse sequence, not an echocardiogram",
+                 "T2Wi gradient echo and T2W coronal sequences.")
+expect_unchanged("a collection in the pelvis stays a collection",
+                 "There is a small collection in the pelvis.")
+
+# The rest of a radiologist's working vocabulary, which sits between 51 and 77
+# against the drug list and must never be reached for.
+expect_unchanged("radiology vocabulary survives",
+                 "The lesion shows intense enhancement with adjacent cortical erosion "
+                 "and prominence of the temporal horn.")
+expect_unchanged("vascular anatomy survives",
+                 "Supplied by the right external carotid artery and drained by the "
+                 "internal jugular vein.")
+
+# And the corrections that matter still happen. If raising the threshold ever
+# breaks one of these, the threshold moved too far rather than far enough.
+expect_contains("met foreman is still Metformin", "Tab met foreman 500mg b.d", "Metformin")
+expect_contains("hanto prazol is still Pantoprazole", "Hanto-Prazol 40mg", "Pantoprazole")
+expect_contains("atorvestat is still Atorvastatin", "Tabatorvestat in 20mg", "Atorvastatin")
+expect_contains("amoxycillin is still Amoxicillin", "cap amoxycillin 500 mg tds", "Amoxicillin")
+
+
+# --------------------------------------------------------------------------
 
 if __name__ == "__main__":
     failures = [r for r in _results if r[0] == FAIL]

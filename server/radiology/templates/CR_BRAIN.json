@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_BRAIN",
+  "name": "X-Ray Brain",
+  "modality": "CR",
+  "body_part": "Brain",
+  "examinations": [
+    "X-Ray Brain"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 7
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": false,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 7,
+  "example_source": "CR__age estimation.txt"
+}

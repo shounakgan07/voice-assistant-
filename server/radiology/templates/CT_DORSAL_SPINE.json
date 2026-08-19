@@ -1,0 +1,28 @@
+{
+  "template_id": "CT_DORSAL_SPINE",
+  "name": "CT Dorsal Spine",
+  "modality": "CT",
+  "body_part": "Dorsal Spine",
+  "examinations": [
+    "CECT Dorsal Spine",
+    "CT Dorsal Spine"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": false,
+      "seen_in": 1
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CT__ca esophagus mid.txt"
+}

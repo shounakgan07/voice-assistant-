@@ -1,0 +1,55 @@
+{
+  "template_id": "MR_DORSOLUMBAR_SPINE",
+  "name": "MRI Dorsolumbar Spine",
+  "modality": "MR",
+  "body_part": "Dorsolumbar Spine",
+  "examinations": [
+    "MRI Dorsolumbar Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 10
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 10
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 10
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 9
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar multiecho MRI of Dorso-Lumbar spine has been performed using T1WI, T2WI & STIR sequences.",
+      "Multiplanar multiecho MRI of Dorso-Lumbar spine has been performed using T1WI, T2WI, STIR cor, T1W FS sag and post contrast T1W FS sag and axial sequences .",
+      "Whole spine screening has been performed with T2W sag sequence."
+    ],
+    "findings": [
+      "Rest of the intervertebral discs and vertebral bodies appear normal.",
+      "Ligamentum flavum and facetal joint appear normal.",
+      "The spinal cord ends at upper border of L1 level and appears normal in signal intensity pattern.",
+      "There is no abnormal prevertebral, paravertebral or epidural soft tissue seen.",
+      "The spinal cord ends at upper border of L1 level."
+    ],
+    "impression": [
+      "MRI dorso lumbar spine reveals"
+    ]
+  },
+  "exemplar_count": 10,
+  "example_source": "MR__Scheuermanns disease.txt"
+}

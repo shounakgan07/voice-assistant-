@@ -1,0 +1,41 @@
+{
+  "template_id": "XA_BRAIN",
+  "name": "Angiography Brain",
+  "modality": "XA",
+  "body_part": "Brain",
+  "examinations": [
+    "Angiography Brain"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 4
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 7
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 9
+    }
+  ],
+  "field_labels": [
+    "Procedure Notes"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 8,
+  "example_source": "XA__CCF.txt"
+}

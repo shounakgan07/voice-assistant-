@@ -1,0 +1,49 @@
+{
+  "template_id": "MR_BRAIN",
+  "name": "MRI Brain",
+  "modality": "MR",
+  "body_part": "Brain",
+  "examinations": [
+    "MRI Brain"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 85
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 87
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 89
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 89
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Rest of the brain parenchyma appears normal in signal intensity.",
+      "No shift of midline structures seen.",
+      "Posterior fossa and brain stem shows normal appearance.",
+      "Dural venous sinuses appear normal."
+    ],
+    "technique": [
+      "MRI of brain has been performed by using T1W axial, T1W sag, T2WI FLAIR axial, T2WI gradient echo and T2W coronal sequences and post contrast T1W FS."
+    ]
+  },
+  "exemplar_count": 89,
+  "example_source": "MR__Glomus jugulare 2_ Dural vascular malformation_.txt"
+}

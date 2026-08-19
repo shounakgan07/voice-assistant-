@@ -1,0 +1,56 @@
+{
+  "template_id": "CT_ABDOMEN_AND_PELVIS",
+  "name": "CT Abdomen and Pelvis",
+  "modality": "CT",
+  "body_part": "Abdomen and Pelvis",
+  "examinations": [
+    "CECT Abdomen and Pelvis",
+    "CT Abdomen and Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 13
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 12
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 14
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 13
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Liver appears normal in attenuation and enhancement pattern.",
+      "The spleen is normal in size and does not reveal any focal lesion.",
+      "The pancreas shows normal lobulations and contours.",
+      "There is no evidence of any pancreatic calcification or ductal dilatation.",
+      "Urinary bladder is distended and appears normal.",
+      "No obvious bowel pathology is noted.",
+      "There is no ascites."
+    ],
+    "technique": [
+      "Coronal and sagittal reconstruction done using volume data."
+    ],
+    "impression": [
+      "CECT abdomen and pelvis study reveals,"
+    ]
+  },
+  "exemplar_count": 14,
+  "example_source": "CT__RCC NEW.txt"
+}

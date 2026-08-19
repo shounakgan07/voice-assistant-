@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_NASOPHARYNX",
+  "name": "X-Ray Nasopharynx",
+  "modality": "CR",
+  "body_part": "Nasopharynx",
+  "examinations": [
+    "X-Ray Nasopharynx"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__NASOPHARANX.txt"
+}

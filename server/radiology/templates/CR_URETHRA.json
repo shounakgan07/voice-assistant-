@@ -1,0 +1,33 @@
+{
+  "template_id": "CR_URETHRA",
+  "name": "X-Ray Urethra",
+  "modality": "CR",
+  "body_part": "Urethra",
+  "examinations": [
+    "X-Ray Urethra"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": false,
+      "seen_in": 1
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__asu mcu.txt"
+}

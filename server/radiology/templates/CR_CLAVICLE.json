@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_CLAVICLE",
+  "name": "X-Ray Clavicle",
+  "modality": "CR",
+  "body_part": "Clavicle",
+  "examinations": [
+    "X-Ray Clavicle"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__CLAVICLE.txt"
+}

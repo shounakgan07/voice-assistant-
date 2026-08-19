@@ -1,0 +1,45 @@
+{
+  "template_id": "CR_OESOPHAGUS",
+  "name": "X-Ray Oesophagus",
+  "modality": "CR",
+  "body_part": "Oesophagus",
+  "examinations": [
+    "X-Ray Oesophagus"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "The vallecula and pyriform fossae appear normal in mucosal outline.",
+      "No e/o any abnormality in contour or filling defects.",
+      "No e/o G-O reflux on valsalva."
+    ]
+  },
+  "exemplar_count": 4,
+  "example_source": "CR__barium swallow-sm.txt"
+}

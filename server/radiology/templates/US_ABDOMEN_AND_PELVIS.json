@@ -1,0 +1,38 @@
+{
+  "template_id": "US_ABDOMEN_AND_PELVIS",
+  "name": "Ultrasound Abdomen and Pelvis",
+  "modality": "US",
+  "body_part": "Abdomen and Pelvis",
+  "examinations": [
+    "USG Abdomen and Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Liver",
+    "Common Bile Duct",
+    "Portal Vein",
+    "Gall Bladder",
+    "Spleen",
+    "Pancreas",
+    "Right Kidney",
+    "Left Kidney",
+    "Urinary Bladder",
+    "Pelvis"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__FABD.txt"
+}

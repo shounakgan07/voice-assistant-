@@ -1,0 +1,40 @@
+{
+  "template_id": "CT_TEMPORAL_BONE",
+  "name": "CT Temporal Bone",
+  "modality": "CT",
+  "body_part": "Temporal Bone",
+  "examinations": [
+    "CT Temporal Bone",
+    "HRCT Temporal Bone"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": false,
+      "seen_in": 1
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 4,
+  "example_source": "CT__HRCT Temporal Bone.txt"
+}

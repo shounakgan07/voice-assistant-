@@ -66,6 +66,22 @@ _NEVER_CORRECT = {
     "floxacin", "oxacin", "cycline", "penem", "profen", "codone", "zepam",
     "tidine", "setron", "gliptin", "flozin", "parin", "vastatin", "triptan",
     "formin", "amol", "actam", "navir", "vudine", "tinib", "mab", "ximab",
+    # Radiology vocabulary. This tool is dictated into by radiologists, and
+    # the words they use all day collide with the drug list: "collection"
+    # scores 84 against Colchicine and "normal in" scores 82 against Normal
+    # saline. Both were substituted into a real MRI brain report and pasted
+    # into the document before this list existed.
+    "collection", "collections", "normal", "normally", "echo", "lesion",
+    "lesions", "effusion", "effusions", "attenuation", "enhancement",
+    "parenchyma", "prominence", "intensity", "coronal", "sagittal", "axial",
+    "sequence", "sequences", "erosion", "erosions", "cortical", "gradient",
+    "channels", "temporal", "occipital", "parietal", "frontal", "internal",
+    "external", "adjacent", "proximal", "distal", "anterior", "posterior",
+    "superior", "inferior", "medial", "lateral", "cranial", "caudal",
+    "ventricular", "cisterns", "sulci", "gyri", "cortex", "matter",
+    "signal", "contrast", "enhancing", "cystic", "solid", "septal",
+    "mastoid", "sinus", "sinuses", "jugular", "carotid", "basilar",
+    "vertebral", "arteries", "artery", "venous", "vein", "veins",
     # Ordinary words that collide phonetically with some drug in the list.
     "acid", "and", "the", "for", "with", "after", "before", "food", "water",
     "days", "day", "week", "weeks", "month", "months", "times", "time",

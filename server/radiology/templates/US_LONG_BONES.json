@@ -1,0 +1,38 @@
+{
+  "template_id": "US_LONG_BONES",
+  "name": "Ultrasound Long Bones",
+  "modality": "US",
+  "body_part": "Long Bones",
+  "examinations": [
+    "Ultrasound Long Bones"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Screening Of Arterial System",
+    "Venous",
+    "Deep",
+    "Superficial"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__venous left  lower limb.txt"
+}

@@ -6,10 +6,12 @@ transcript is inserted into whatever field has focus — an EMR, Word, a chat bo
 Transcription and correction both run on the machine — no audio or clinical text leaves
 it, and nothing is written to disk.
 
-**English only**, by configuration rather than by limitation — `DESKTOP_LANGUAGE=en`
-pins the language so Whisper never runs detection. The Hindi and Marathi paths are still
-in the code and one setting away; see [Settings](#settings) for why pinning is the
-recommendation regardless.
+**English by default**, by configuration rather than by limitation — `DESKTOP_LANGUAGE=en`
+pins the language so Whisper never runs detection, and [Settings](#settings) argues for why
+that is the recommendation when only one language is spoken. A doctor who dictates in
+Hindi, Marathi or Gujarati and needs an English report turns on `DESKTOP_TRANSLATE`; see
+[Dictating in one language, reporting in another](#dictating-in-one-language-reporting-in-another),
+which is honest about what it costs.
 
 > **Prototype.** No authentication, encryption, audit logging or persistence, and no
 > clinical validation of any kind. Not for use with real patient data. See
@@ -87,6 +89,23 @@ Windows only — the hotkey, the tray icon and the insertion are all Win32.
 | `server/corrector.py` | Number, shorthand, drug-name and dose correction |
 | `server/vocab/` | Drug list, Devanagari aliases, abbreviations, clinical terms |
 | `server/vocab/phonetics.py` | Devanagari romanisation + drug-tuned phonetic key |
+
+For the optional [radiology path](#radiology-reports):
+
+| File | Role |
+|---|---|
+| `server/radiology/engine.py` | Transcript in, draft report out — the only entry point |
+| `server/radiology/taxonomy.py` | Modality, contrast phase and body part, as patterns |
+| `server/radiology/context.py` | Which examination this is, and whether to ask |
+| `server/radiology/registry.py` | Loads templates and retrieves house-style exemplars |
+| `server/radiology/report_builder.py` | The mapping LLM, schema built from the template |
+| `server/radiology/validate.py` | The guards that check the draft against the dictation |
+| `server/radiology/parse.py` | Splits a report into sections, in both directions |
+| `server/radiology/dicom_context.py` | Where patient/study context comes from, honestly |
+| `server/radiology/templates/` | The department's formats, as data |
+| `desktop/report_review.py` | The sectioned, editable draft the doctor approves |
+| `scripts/mine_reports.py` | Build step: existing reports → templates + exemplars |
+| `scripts/report_from_text.py` | Drive the pipeline from a typed transcript |
 
 ## Setup
 
@@ -295,9 +314,206 @@ a 1B model follows a demonstration far more reliably than a rule.
 
 ### What it does not do
 
-No SOAP note. Structuring a transcript into a note needs a 7B-class model and a
-review-and-approve step of its own, and there is no useful way to fold either into "press
-a key and keep working".
+No SOAP note *on the dictation path*. Structuring a transcript into a note needs a
+7B-class model and a review-and-approve step of its own, and there is no useful way to
+fold either into "press a key and keep working". `server/note_builder.py` does build one
+for the HTTP backend, where both costs are acceptable.
+
+## Radiology reports
+
+A second, optional path for a radiologist reading a scan: the same hotkey and the same
+transcript, but instead of pasting the text, it is sorted into the department's own report
+format — Clinical Profile, Technique, Findings, Impression — and shown as a draft to
+approve.
+
+It is a layer on top, not a change to what is underneath. The hotkey, capture, Whisper,
+the corrector and every guard in [Guards](#guards) run exactly as before; the radiology
+engine starts from the corrected transcript and ends before insertion.
+
+```
+corrected transcript + DICOM context
+   └── context.py     which examination is this, and how sure are we
+       └── registry   the department's template for that examination
+          └── report_builder.py   sort the dictation into its sections
+             └── validate.py   numbers, sides, levels, negation, provenance
+                └── draft, with every doubt attached to the section it came from
+```
+
+### The templates are the department's, not ours
+
+`scripts/mine_reports.py` reads a folder of existing reports and derives the templates
+from them. On the sample library of 644 reports that produced 74 templates and 603
+retrievable exemplars, and it is a build step: the output is JSON, and a machine running
+VG Vox needs neither Word nor the script.
+
+Three things the corpus settled that guessing would have got wrong. The section is
+**Clinical Profile**, not Clinical History. There is **no Recommendation section** —
+advice is the last line of the impression, "Suggest sputum AFB evaluation." And **40% of
+the reports have no headings at all**: a plain chest radiograph is seven sentences and
+then IMPRESSION, so [`parse.py`](server/radiology/parse.py) falls back to reading position
+when there is no heading to read.
+
+The reports are filed by *pathology* — `koch.doc`, `ARDS.doc`, `budd chiari.doc` — which
+is why they are kept as exemplars as well as flattened into skeletons. The mapper
+retrieves the closest one and follows its phrasing, so a tuberculosis dictation is written
+the way this department writes tuberculosis. Nothing is copied from it: it is shown as
+style, and `validate.py` checks every sentence back against the dictation regardless.
+
+Add a format by dropping a JSON file into `server/radiology/templates/`. Nothing in the
+pipeline changes, which is the point — the people who know what a report should contain
+are radiologists, and asking them to edit Python to add a section is asking them not to.
+
+### Working out which report this is
+
+Four sources, strongest first: DICOM metadata, the viewer's current study, what the doctor
+said ("HRCT of the chest shows..."), and a configured default. The closer to the scanner,
+the less room for interpretation.
+
+It returns ranked candidates with the evidence for each, not an answer. **A margin that is
+too narrow is a question, not a decision** — mistaking CT chest for HRCT chest produces a
+report that is wrong in a way that reads perfectly. A DICOM header that says CT against a
+doctor saying "ultrasound" is reported as the conflict it is rather than resolved by
+precedence.
+
+### Why the guards are the design
+
+The mapper is the capability the rest of this codebase spends its budget keeping away from
+clinical text, doing a job with more room to go wrong than `refine.py` has. Sorting
+sentences is one step from tidying them, tidying is one step from completing them, and a
+fluent completion in a radiology report is a finding nobody dictated, in the department's
+own house style, under a heading a doctor skims.
+
+`note_builder.py` solves this by forbidding rewording outright — every sentence must be
+findable verbatim. That guarantee is not available here, because a radiologist dictates in
+fragments and the whole request is to turn them into sentences. So the guarantee moves
+into [`validate.py`](server/radiology/validate.py), which checks the output against the
+input:
+
+| Check | Catches |
+|---|---|
+| numbers | a measurement that was never taken |
+| measurements | `3.5 x 3.5 cm` becoming `3.5 x 5 cm` |
+| laterality | right becoming left, or a side nobody mentioned |
+| vertebral_levels | T3 becoming T4, L4 becoming L5 |
+| anatomy | right upper lobe becoming right lower lobe |
+| negation | "no pleural effusion" becoming "a pleural effusion is seen" |
+| provenance | any sentence that does not trace back to the dictation |
+
+Provenance is the strongest and the reason the rest stay simple — it catches inventions
+built from vocabulary the other checks know nothing about. Negation gets its own check
+because it is the one mutation that defeats every other: three words change, none of them
+a number, a side or a level, and every word in the new sentence *was* in the dictation, so
+provenance sees nothing wrong. It compares what the doctor ruled out against what the
+report asserts.
+
+Nothing here edits the report. A failure flags the section and drives review; silently
+repairing a model's mistake would hide the fact that it made one.
+
+### Two modes, one hotkey
+
+`DESKTOP_MODE` decides what happens after the transcript exists. Everything
+before it — hotkey, capture, Whisper, corrector, guards — is identical either way.
+
+| Mode | After the transcript |
+|---|---|
+| `dictation` | corrected text into the field. The default, and unchanged |
+| `radiology` | sort into the department's template, show the draft, insert what is approved |
+| `auto` | radiology when a viewer says a study is open, dictation when it does not |
+
+`auto` is the setting for real use, and the reason the mode is not a separate hotkey: a
+radiologist reading a scan gets a structured report, and the same person dictating a
+letter five minutes later gets their text, because no study is open. Nothing has to be
+switched by hand between the two.
+
+The fallbacks all point the same way. A missing report model, a failed generation, an
+unreadable study context — every one of them inserts the corrected transcript and says why
+in the tray. A doctor who has just spoken for ninety seconds is owed their words, and
+losing a dictation to a broken feature they did not ask for is worse than not having the
+feature.
+
+### The review window
+
+The report opens in [`desktop/report_review.py`](desktop/report_review.py) — always, even
+when every check passed. A structured report is a document the doctor signs, and inserting
+one they have not read is not something this tool does.
+
+Each section is separately editable, so a wrong impression is fixed without retyping the
+findings. Three things in it are load-bearing:
+
+- **The detected format sits at the top and can be changed**, before any section is read.
+  If the template is wrong then every section below is filed under the wrong heading and
+  there is no point reading them. Changing it regenerates the draft.
+- **Every flagged section says what was flagged**, in the words `validate.py` produced.
+  "Review required" with no reason trains a doctor to click past it, and a warning that is
+  always ignored is worse than no warning at all.
+- **Selecting a section shows the dictation it came from.** The question a doctor actually
+  asks is "did I say that?", and it is answered here rather than by replaying audio.
+
+Deleting the contents of a section removes it from the report rather than leaving a bare
+heading — `IMPRESSION:` with nothing under it says something different, and worse, than no
+impression line.
+
+### Dictating in one language, reporting in another
+
+`DESKTOP_TRANSLATE=on` lets a doctor dictate in Hindi, Marathi, Gujarati &mdash; or any of the
+languages Whisper decodes &mdash; and get an English report. It is Whisper's own second task
+rather than a separate translation model, so it costs no extra download and no extra
+memory.
+
+The recording is decoded **twice**: once as spoken, once into English. Both are kept. That
+second pass is not redundancy &mdash; the translate task emits English only, so a single pass
+would leave nothing to check the English against. The spoken transcript is carried all the
+way to the review window and shown beneath the English, under *"As spoken"*.
+
+**`DESKTOP_LANGUAGE` must be blank for this to work.** Pinning it tells the decoder what it
+is listening to, so `en` against Hindi speech does not translate &mdash; it decodes Hindi as
+though it were English, which produces nonsense. Unpinning it costs exactly what
+[Why the language is pinned](#why-the-language-is-pinned) argues it costs, and that section
+is still right: detection is the weakest link on accented speech. This is a trade, not a
+free upgrade.
+
+**The guards get weaker, and it is worth being precise about how.** Every check in
+`validate.py` compares the report against the transcript. When the transcript is itself a
+translation, "what the doctor said" is a model output rather than a record of speech. A
+mistranslation is then *uncatchable*: the English report traces perfectly back to an English
+transcript, and the transcript is the thing in question.
+
+Numbers, measurements and vertebral levels survive translation unchanged, so those checks
+keep their force. Laterality and negation are the exposed ones &mdash; "no effusion on the
+left" is exactly the shape of phrase a translation flips. The spoken transcript in the
+review window is the only defence, which is why it is shown rather than merely stored.
+
+### Trying it without a microphone
+
+The dictation half is already proven, so the new half is driven from typed text — which
+also makes a failure reproducible, as a spoken one is not.
+
+```powershell
+server\venv\Scripts\python.exe scripts\report_from_text.py --demo tb
+server\venv\Scripts\python.exe scripts\report_from_text.py --demo spine --detect-only
+server\venv\Scripts\python.exe scripts\report_from_text.py -t "HRCT chest shows..." --study sample
+server\venv\Scripts\python.exe scripts\report_from_text.py --list-templates
+```
+
+`--detect-only` stops after choosing a template. It needs no LLM and returns instantly,
+which is the cheap way to check the detector against a new examination before spending CPU
+on a report.
+
+### Settings
+
+| Key | Default | Does |
+|---|---|---|
+| `DESKTOP_MODE` | `dictation` | `dictation`, `radiology`, or `auto` — see above |
+| `DESKTOP_TRANSLATE` | `off` | `on` dictates in any language and reports in English; needs `DESKTOP_LANGUAGE` blank |
+| `RADIOLOGY_CONTEXT` | `none` | `none`, `file:C:\path\study.json`, or `mock:{...}` |
+| `LLAMACPP_REPO` | `Qwen/Qwen2.5-7B-Instruct-GGUF` | the model that does the mapping |
+| `LLAMACPP_N_GPU_LAYERS` | `0` | 0 keeps the LLM off a card that Whisper is using |
+
+There is no DICOM parsing here and no invented patient context. `dicom_context.py` is an
+interface with three honest implementations — none, a mock that logs loudly every time it
+is used, and a file a viewer writes. A file rather than a socket because every PACS viewer
+can be made to write one and few can be made to call an API, and the fields are DICOM's
+own so a real integration fills them from the header with no translation.
 
 ## Icons
 

@@ -1,0 +1,27 @@
+{
+  "template_id": "CR_DORSOLUMBAR_SPINE",
+  "name": "X-Ray Dorsolumbar Spine",
+  "modality": "CR",
+  "body_part": "Dorsolumbar Spine",
+  "examinations": [
+    "X-Ray Dorsolumbar Spine"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CR__DORSO LUMBAR SPINE _A_P_ LATERAL_.txt"
+}

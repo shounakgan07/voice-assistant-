@@ -1,0 +1,41 @@
+{
+  "template_id": "XA_LOWER_LIMB",
+  "name": "Angiography Lower Limb",
+  "modality": "XA",
+  "body_part": "Lower Limb",
+  "examinations": [
+    "Angiography Lower Limb"
+  ],
+  "sections": [
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 8
+    }
+  ],
+  "field_labels": [
+    "Procedure Notes",
+    "Operating Surgeon"
+  ],
+  "standard_lines": {
+    "technique": [
+      "Patient tolerated procedure well.",
+      "No immediate post procedure complications."
+    ]
+  },
+  "exemplar_count": 7,
+  "example_source": "XA__bilateral common iliac plasty and stenting.txt"
+}

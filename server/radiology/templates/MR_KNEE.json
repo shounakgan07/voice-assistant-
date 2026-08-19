@@ -1,0 +1,58 @@
+{
+  "template_id": "MR_KNEE",
+  "name": "MRI Knee",
+  "modality": "MR",
+  "body_part": "Knee",
+  "examinations": [
+    "MRI Knee"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 9
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Multiplanar mutiecho MRI of knee has been performed using PDFS , T1W Sag and gradient sag sequences."
+    ],
+    "findings": [
+      "The visualized osseous elements are intact with no evidence of fracture or dislocation.",
+      "The marrow signals are within normal limits.",
+      "There is no evidence of osteochondral defect.",
+      "The posterior cruciate ligament is intact.",
+      "The medial and lateral menisci are normal in appearance.",
+      "There is no acute meniscal tear.",
+      "The medial and lateral collateral ligaments and ligamentous complexes are intact.",
+      "The patellar retinaculum, quadriceps tendon complex and the infrapatellar tendon are intact with no evidence of signal abnormality.",
+      "The popliteal fossa is unremarkable.",
+      "There is no Baker's cyst."
+    ],
+    "impression": [
+      "MRI- Left Knee reveals,"
+    ]
+  },
+  "exemplar_count": 9,
+  "example_source": "MR___SONK.txt"
+}

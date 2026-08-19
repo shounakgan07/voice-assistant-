@@ -1,0 +1,53 @@
+{
+  "template_id": "MG_BREAST",
+  "name": "Mammography Breast",
+  "modality": "MG",
+  "body_part": "Breast",
+  "examinations": [
+    "Mammography Breast",
+    "USG Breast"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [
+    "Parenchyma",
+    "Right Breast",
+    "Left Breast",
+    "Disclaimer",
+    "Mammography"
+  ],
+  "standard_lines": {
+    "impression": [
+      "Disclaimer: Reporting performed on hard copy mammography films which decreases the sensitivity of detection of small lesions and microcalcifications.",
+      "For optimum results, reporting on dedicated digital mammography workstations is recommended."
+    ],
+    "findings": [
+      "Review of outside bilateral CC and MLO mammography films performed.",
+      "A well-defined homogenous isodense mass with partially lobulated and partially obscured margins is noted in the upper outer quadrant of right breast.",
+      "Rest of the breast parenchyma does not show any micro-calcifications or spiculated calcifications or architectural distortion.",
+      "No skin thickening or nipple retraction.",
+      "No significant axillary lymphadenopathy.",
+      "No obvious mass, architectural distortion or suspicious microcalcification is seen."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "CR__MAMMO- NEW.txt"
+}

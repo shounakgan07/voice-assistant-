@@ -1,0 +1,41 @@
+{
+  "template_id": "US_PELVIS",
+  "name": "Ultrasound Pelvis",
+  "modality": "US",
+  "body_part": "Pelvis",
+  "examinations": [
+    "USG Pelvis",
+    "Ultrasound Pelvis"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [
+    "Uterus",
+    "Endometrium",
+    "Right Ovary",
+    "Left Ovary",
+    "Pod",
+    "Urinary Bladder"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 5,
+  "example_source": "US__FOLLICULAR STUDYnew.txt"
+}

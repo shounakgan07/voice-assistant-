@@ -1,0 +1,37 @@
+{
+  "template_id": "CR_PNS",
+  "name": "X-Ray PNS",
+  "modality": "CR",
+  "body_part": "PNS",
+  "examinations": [
+    "X-Ray PNS"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "No air fluid levels are seen.",
+      "The antral walls and zygoma are intact.",
+      "The frontal sinuses are clear.",
+      "No polyp formation is seen.",
+      "The nasal cavities are clear.",
+      "The petrous apices and internal auditory meati are normal.",
+      "The anterior ethmoidal sinuses are normal."
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CR__PARANASAL SINUSES.txt"
+}

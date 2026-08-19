@@ -1,0 +1,41 @@
+{
+  "template_id": "CT_CERVICAL_SPINE",
+  "name": "CT Cervical Spine",
+  "modality": "CT",
+  "body_part": "Cervical Spine",
+  "examinations": [
+    "CT Cervical Spine"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Atlanto-Axial Distance"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "CT__ca hypophyryx.txt"
+}

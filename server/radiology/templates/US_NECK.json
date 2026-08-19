@@ -1,0 +1,47 @@
+{
+  "template_id": "US_NECK",
+  "name": "Ultrasound Neck",
+  "modality": "US",
+  "body_part": "Neck",
+  "examinations": [
+    "USG Neck"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 3
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 9
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 6
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Bilateral submandibular and parotid glands appear normal in size, shape and echotexture.",
+      "Great vessels of neck are normal in course, calibre and color flow."
+    ],
+    "impression": [
+      "Ultrasound of neck reveals,"
+    ]
+  },
+  "exemplar_count": 10,
+  "example_source": "US__MTP obs twins.txt"
+}

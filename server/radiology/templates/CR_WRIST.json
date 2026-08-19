@@ -1,0 +1,25 @@
+{
+  "template_id": "CR_WRIST",
+  "name": "X-Ray Wrist",
+  "modality": "CR",
+  "body_part": "Wrist",
+  "examinations": [
+    "X-Ray Wrist"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "Radiograph of Wrist AP view ,Elbow AP view and Pelvis with both hips"
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CR__age determination.txt"
+}

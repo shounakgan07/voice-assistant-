@@ -1,0 +1,33 @@
+{
+  "template_id": "US_BRAIN",
+  "name": "Ultrasound Brain",
+  "modality": "US",
+  "body_part": "Brain",
+  "examinations": [
+    "Ultrasound Brain"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__HIE.txt"
+}

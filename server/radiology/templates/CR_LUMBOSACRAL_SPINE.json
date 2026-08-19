@@ -1,0 +1,42 @@
+{
+  "template_id": "CR_LUMBOSACRAL_SPINE",
+  "name": "X-Ray Lumbosacral Spine",
+  "modality": "CR",
+  "body_part": "Lumbosacral Spine",
+  "examinations": [
+    "X-Ray Lumbosacral Spine"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 5
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 5
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "impression": [
+      "Normal X-Ray of lumbosacral spine.",
+      "No focal bone lesion,fracture or disc space narrowing is noted."
+    ],
+    "findings": [
+      "The vertebrae show normal alignment.",
+      "No focal bone lesion is seen.",
+      "The intervertebral disc spaces are normal.",
+      "No spondylolysis or spondylolisthesis is noted.",
+      "No abnormal soft tissue calcification is seen.",
+      "The psoas shadow are well defined and normal.",
+      "The sacrum and sacroiliac joint show normal alignment and architexture.",
+      "No radio opaque calculus is seen."
+    ]
+  },
+  "exemplar_count": 5,
+  "example_source": "CR__XRAY LUMBOSACRAL SPINE _APLAT_.txt"
+}

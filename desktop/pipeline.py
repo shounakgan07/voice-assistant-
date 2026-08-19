@@ -66,19 +66,48 @@ def warm() -> None:
     log.info("model ready")
 
 
-def run(audio, language: str | None = None) -> dict:
+def run(audio, language: str | None = None, translate: bool = False) -> dict:
     """Transcribe a complete recording and correct it.
 
     Mirrors POST /api/transcribe so the two entry points cannot drift in what
     they consider a finished dictation, plus `confidence` -- see below.
+
+    With `translate`, the recording is decoded twice: once as spoken, and once
+    into English. Both are kept and both are returned. Whisper's translate task
+    emits English only, so a single pass would leave nothing to check the
+    English against -- and a translated transcript is a model output, not a
+    record of what the doctor said. Keeping the original is what lets the
+    review window show the doctor their own words beside the English, which is
+    the only way a mistranslation is catchable at all.
+
+    The second pass is skipped when the speech was already English, which is
+    the common case and costs nothing to detect: the first pass reports the
+    language it decoded.
     """
-    result = stt.transcribe_final(audio, language)
+    spoken = stt.transcribe_final(audio, language)
+
+    result, original = spoken, None
+    if translate and (spoken["language"] or "").lower() != "en":
+        english = stt.transcribe_final(audio, spoken["language"], task="translate")
+        # The English becomes the transcript everything downstream works on --
+        # corrector, guards, report -- and the spoken text is carried alongside
+        # rather than discarded.
+        original = {
+            "text": spoken["text"],
+            "language": spoken["language"],
+            "language_probability": spoken["language_probability"],
+        }
+        result = english
+        log.info("translated %s -> en", spoken["language"])
+
     corrected = corrector.correct(result["text"], result["language"])
     return {
         "raw_transcript": result["text"],
         "transcript": corrected.text,
         "language": result["language"],
         "language_probability": result["language_probability"],
+        "spoken_language": spoken["language"],
+        "original_transcript": (original or {}).get("text"),
         "duration": result["duration"],
         "no_speech_prob": result["no_speech_prob"],
         "corrections": corrected.corrections,

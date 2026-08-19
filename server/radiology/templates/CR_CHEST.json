@@ -1,0 +1,41 @@
+{
+  "template_id": "CR_CHEST",
+  "name": "X-Ray Chest",
+  "modality": "CR",
+  "body_part": "Chest",
+  "examinations": [
+    "X-Ray Chest"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 18
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 16
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "impression": [
+      "No evidence of pulmonary, pleural or cardiac pathology is noted."
+    ],
+    "findings": [
+      "No focal lung parenchymal lesion seen.",
+      "The pleural spaces are normal.",
+      "Both hila are normal in size, have equal density and bear normal relationship.",
+      "The trachea is central in position and no mediastinal abnormality is visible.",
+      "The heart and trachea are central in position and no mediastinal abnormality is visible.",
+      "The cardiac size is normal.",
+      "Bony thorax is normal.",
+      "The domes of the diaphragm are normal in position and show smooth outline."
+    ]
+  },
+  "exemplar_count": 15,
+  "example_source": "CR__polytrauma-sm.txt"
+}

@@ -1,0 +1,35 @@
+{
+  "template_id": "CR_SHOULDER",
+  "name": "X-Ray Shoulder",
+  "modality": "CR",
+  "body_part": "Shoulder",
+  "examinations": [
+    "X-Ray Shoulder"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "No focal bone lesion is seen.",
+      "No evidence of fracture is noted.",
+      "The joint space and articular margins are normal.",
+      "No evidence of joint effusion or loose bodies are noted.",
+      "The acromio-clavicular joint show no significant abnormality."
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CR__SHOULDER.txt"
+}

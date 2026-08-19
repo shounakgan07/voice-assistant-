@@ -1,0 +1,52 @@
+{
+  "template_id": "MR_AUTHORED",
+  "name": "MR Format",
+  "modality": "MR",
+  "body_part": null,
+  "authored": true,
+  "source_document": "MR Format.docx",
+  "sections": [
+    {
+      "id": "patient_information",
+      "title": "Patient Information",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "clinical_indication",
+      "title": "Clinical Indication",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "sequences_performed",
+      "title": "Sequences Performed",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "render": "bullets",
+      "guidance": "bullet points, one finding per line",
+      "required": true
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "render": "numbered",
+      "guidance": "numbered list, most significant finding first",
+      "required": true
+    },
+    {
+      "id": "recommendation",
+      "title": "Recommendation",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    }
+  ]
+}

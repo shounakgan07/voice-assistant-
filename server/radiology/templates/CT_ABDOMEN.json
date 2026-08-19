@@ -1,0 +1,62 @@
+{
+  "template_id": "CT_ABDOMEN",
+  "name": "CT Abdomen",
+  "modality": "CT",
+  "body_part": "Abdomen",
+  "examinations": [
+    "CECT Abdomen",
+    "CT Abdomen",
+    "NECT Abdomen"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 36
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 37
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 41
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 42
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "technique": [
+      "Serial axial sections of the abdomen and pelvis were studied after administration of oral and IV contrast.",
+      "Coronal and sagittal reconstruction done using volume data."
+    ],
+    "findings": [
+      "Liver appears normal in attenuation and enhancement pattern.",
+      "Gall bladder is distended and normal.",
+      "Portal vein normal in course and caliber.",
+      "Spleen appears normal in attenuation and enhancement pattern.",
+      "Pancreas appears normal in attenuation and enhancement pattern.",
+      "Visualized bowel loops appear normal.",
+      "Both kidneys are normal in size, shape, attenuation and enhancement pattern and excretory function.",
+      "Both ureters are normal in course and caliber.",
+      "Urinary bladder is distended and appears normal.",
+      "Prostate appears normal.",
+      "No evidence of free fluid."
+    ],
+    "impression": [
+      "CECT abdomen study reveals,"
+    ]
+  },
+  "exemplar_count": 42,
+  "example_source": "CT__cholangiocarcinoma new.txt"
+}

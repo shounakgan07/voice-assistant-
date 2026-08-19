@@ -99,12 +99,24 @@ def main() -> int:
             from . import pipeline
 
             _say(f"hotkey       : {app.hotkey.label()}")
+            _say(f"mode         : {app.mode}{' (report mode active)' if app._radiology_wanted() else ''}")
             _say(f"review       : {app.review_mode}")
             _say(f"language     : {app.language or 'auto'}")
             _say(f"insert       : {app.insert_method}")
             _say(f"microphone   : {sd.query_devices(kind='input')['name']}")
             pipeline.warm()
             _say(f"pipeline     : {pipeline.describe()}")
+
+            # Reported only when it is switched on, so an ordinary dictation
+            # setup is not made to look like it is missing something.
+            if app.mode != "dictation":
+                from radiology import engine as radiology_engine
+
+                health = radiology_engine.health()
+                _say(f"radiology    : {health.get('templates')} templates, "
+                     f"{health.get('exemplars')} exemplars, "
+                     f"context={health.get('context_provider')}, "
+                     f"llm={'ok' if health.get('ok') else health.get('reason')}")
             return 0
 
         # Claimed after --check, which is read-only and safe to run alongside a

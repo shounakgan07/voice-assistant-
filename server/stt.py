@@ -156,6 +156,7 @@ def _normalise_language(language: str | None) -> str | None:
 def transcribe_final(
     audio: np.ndarray | str,
     language: str | None = None,
+    task: str = "transcribe",
 ) -> dict:
     """Authoritative transcription of a complete recording.
 
@@ -163,11 +164,19 @@ def transcribe_final(
     the UI can highlight what the model was unsure of. Word confidence is the
     honest signal here: a drug name the model half-guessed should be visibly
     marked, not blended into ordinary text.
+
+    `task="translate"` asks Whisper for English regardless of what was spoken.
+    It is the model's own second task rather than a separate translation step,
+    so it costs no extra model and no extra download -- but it returns English
+    only, which is why the caller that wants both runs this twice. Note that
+    `language` then names the *source*: it tells the decoder what it is
+    listening to, not what to produce.
     """
     model = _final.get()
     kwargs = {
         "beam_size": config.FINAL_BEAM_SIZE,
         "language": _normalise_language(language),
+        "task": task,
         "word_timestamps": True,
         # Each dictation is independent; carrying text across would let one
         # note's phrasing bias the next.

@@ -1,0 +1,32 @@
+{
+  "template_id": "CT_COLON",
+  "name": "CT Colon",
+  "modality": "CT",
+  "body_part": "Colon",
+  "examinations": [
+    "CT Colon"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "The spleen is normal in size and does not reveal any focal lesion.",
+      "Both adrenal glands are normal."
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CT__ca ovary BL.txt"
+}

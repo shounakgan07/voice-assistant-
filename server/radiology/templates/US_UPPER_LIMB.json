@@ -1,0 +1,38 @@
+{
+  "template_id": "US_UPPER_LIMB",
+  "name": "Ultrasound Upper Limb",
+  "modality": "US",
+  "body_part": "Upper Limb",
+  "examinations": [
+    "Ultrasound Upper Limb"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Arterial",
+    "Venous",
+    "Deep",
+    "Superficial"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__doppler upper limb.txt"
+}

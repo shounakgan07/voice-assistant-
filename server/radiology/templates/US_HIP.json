@@ -1,0 +1,32 @@
+{
+  "template_id": "US_HIP",
+  "name": "Ultrasound Hip",
+  "modality": "US",
+  "body_part": "Hip",
+  "examinations": [
+    "USG Hip"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Alfa Angle",
+    "Beta Angle",
+    "Right Hip",
+    "Left Hip"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "US__ddh neonate.txt"
+}

@@ -1,0 +1,53 @@
+{
+  "template_id": "US_BREAST",
+  "name": "Ultrasound Breast",
+  "modality": "US",
+  "body_part": "Breast",
+  "examinations": [
+    "USG Breast"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 4
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 4
+    }
+  ],
+  "field_labels": [
+    "Right Axilla",
+    "Left Axilla"
+  ],
+  "standard_lines": {
+    "findings": [
+      "Ultrasound of Breast",
+      "The subcutaneous, fibrofatty, glandular and muscular planes of right breast are normal in echotexture.",
+      "No focal lesion is seen.",
+      "Nipple and areolar appear normal.",
+      "Right axilla: No lymph nodes noted."
+    ],
+    "impression": [
+      "Ultrasound of Breast reveals,"
+    ]
+  },
+  "exemplar_count": 7,
+  "example_source": "MG__MAMMOGRAPHY.txt"
+}

@@ -146,6 +146,69 @@ def _drugs(text: str) -> set[str]:
     return {d for d in get_vocabulary().drugs if d.lower() in low}
 
 
+# A sentence worth checking. Shorter fragments are the filler this pass exists
+# to remove -- "so um", "you know" -- and demanding they survive would reject
+# every legitimate cleanup.
+try:
+    from rapidfuzz import fuzz
+
+    def _ratio(a: str, b: str) -> float:
+        return fuzz.ratio(a, b)
+except ImportError:  # pragma: no cover
+    from difflib import SequenceMatcher
+
+    def _ratio(a: str, b: str) -> float:
+        return SequenceMatcher(None, a, b).ratio() * 100.0
+
+
+_SENTENCE = re.compile(r"[^.;\n]+")
+_MIN_SENTENCE_CHARS = 25
+
+
+def _dropped_sentence(before: str, after: str) -> str | None:
+    """A sentence that went in and did not come out, or None.
+
+    The fourth guard, and the one the other three cannot stand in for. A model
+    that deletes a whole sentence changes no number, mentions no drug, and on a
+    long dictation barely moves the length ratio: measured on a real 40-second
+    appendicitis dictation, dropping "Findings highly suggestive of acute
+    appendicitis without evidence of perforation" left a ratio of 0.80, well
+    inside the window. The diagnosis and a negative finding were removed and
+    nothing noticed.
+
+    Content words rather than exact text, because rewording is what this pass is
+    for. A sentence counts as surviving when most of what it was about is still
+    there.
+    """
+    kept = {w for w in re.findall(r"[a-z]{4,}", after.lower())}
+    for raw in _SENTENCE.findall(before):
+        sentence = raw.strip()
+        if len(sentence) < _MIN_SENTENCE_CHARS:
+            continue
+        words = {w for w in re.findall(r"[a-z]{4,}", sentence.lower())}
+        if not words:
+            continue
+        survived = sum(1 for w in words if _survives(w, kept))
+        if survived / len(words) < 0.5:
+            return sentence
+    return None
+
+
+def _survives(word: str, kept: set[str]) -> bool:
+    """Whether a word is still there, allowing for the spelling being fixed.
+
+    Exact matching would reject the pass's own purpose: "gujrat" becoming
+    "Gujarat" and "goverment" becoming "Government" are the corrections this
+    model exists to make, and counting them as losses rejected every genuine
+    cleanup. A corrected word is still the doctor's word; a deleted one is not,
+    and they are far apart on any string measure.
+    """
+    if word in kept:
+        return True
+    return any(_ratio(word, other) >= 85 for other in kept
+               if abs(len(other) - len(word)) <= 3)
+
+
 def _reject(before: str, after: str) -> str | None:
     """Why this refinement must be thrown away, or None if it is safe."""
     if not after:
@@ -154,6 +217,9 @@ def _reject(before: str, after: str) -> str | None:
         return "numbers changed"
     if _drugs(before) != _drugs(after):
         return "drug names changed"
+    dropped = _dropped_sentence(before, after)
+    if dropped:
+        return f"dropped a sentence: {dropped[:60]!r}"
     # Genuinely disfluent speech loses a lot to legitimate cleanup: "so um i i
     # wanted to to say that the the report is ready" is 40% filler, and a 0.6
     # floor rejected exactly that. 0.45 admits it while still catching the

@@ -215,7 +215,10 @@ MAX_RECORDING_S = _env_float("MAX_RECORDING_S", 900.0)
 # Languages
 # --------------------------------------------------------------------------
 
-SUPPORTED_LANGUAGES = ("en", "hi", "mr")
+# Whisper decodes all of these. The list bounds what `_normalise_language`
+# will accept: a code outside it falls back to detection rather than being
+# passed through, so adding a language here is what makes it dictatable.
+SUPPORTED_LANGUAGES = ("en", "hi", "mr", "gu", "bn", "ta", "te", "kn", "pa", "ur")
 DEFAULT_LANGUAGE = _env("DEFAULT_LANGUAGE", "en")
 
 # Whisper re-detects language per window, which makes it flap mid-note on
@@ -241,7 +244,17 @@ LANGUAGE_DETECT_WINDOW_S = _env_float("LANGUAGE_DETECT_WINDOW_S", 8.0)
 # rewritten to a dictionary term. Set high on purpose: a wrong "correction"
 # that silently swaps one real drug for another is worse than leaving the
 # doctor's original words alone for them to fix.
-CORRECTION_MIN_SCORE = _env_float("CORRECTION_MIN_SCORE", 82.0)
+# Raised from 82 after a real radiology dictation produced two wrong drug
+# substitutions. Measured over the drug list, the two populations separate
+# cleanly and 82 sat inside the wrong one:
+#
+#   genuine mishearings   86.2 - 100.0   ("hanto prazol" -> Pantoprazole 86.2)
+#   ordinary words        51.2 -  85.5   ("collection in" -> Colchicine 85.5)
+#
+# The gap is only 0.7 wide, so this is not the whole defence -- the words
+# themselves are also listed in corrector._NEVER_CORRECT. Lower it and the
+# first thing back is a real drug name replacing a real anatomical word.
+CORRECTION_MIN_SCORE = _env_float("CORRECTION_MIN_SCORE", 86.0)
 
 # A correction at or above this score is applied quietly; below it, the term is
 # still corrected but flagged in the UI for the doctor to confirm.

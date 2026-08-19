@@ -1,0 +1,46 @@
+{
+  "template_id": "MR_ABDOMEN",
+  "name": "MRI Abdomen",
+  "modality": "MR",
+  "body_part": "Abdomen",
+  "examinations": [
+    "MRI Abdomen"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": true,
+      "seen_in": 10
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": true,
+      "seen_in": 11
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 12
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 10
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "findings": [
+      "No e/o any filling defect noted in common bile duct & main pancreatic duct.",
+      "No obvious intraperitoneal bile leak is noted.",
+      "No obvious mass lesion is seen within.",
+      "The gallbladder is distended and appears normal."
+    ]
+  },
+  "exemplar_count": 12,
+  "example_source": "MR__adenomyosis.txt"
+}

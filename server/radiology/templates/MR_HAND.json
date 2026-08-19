@@ -1,0 +1,43 @@
+{
+  "template_id": "MR_HAND",
+  "name": "MRI Hand",
+  "modality": "MR",
+  "body_part": "Hand",
+  "examinations": [
+    "MRI Hand"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 2
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [
+    "Disclaimer",
+    "Films Available",
+    "Clinical Features"
+  ],
+  "standard_lines": {},
+  "exemplar_count": 2,
+  "example_source": "MR__spina ventosa.txt"
+}

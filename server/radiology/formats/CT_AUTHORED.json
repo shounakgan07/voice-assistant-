@@ -1,0 +1,45 @@
+{
+  "template_id": "CT_AUTHORED",
+  "name": "CT Format",
+  "modality": "CT",
+  "body_part": null,
+  "authored": true,
+  "source_document": "CT Format.docx",
+  "sections": [
+    {
+      "id": "clinical_history",
+      "title": "Clinical History",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "technique",
+      "title": "Technique",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "contrast_details",
+      "title": "Contrast Details",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "render": "bullets",
+      "guidance": "bullet points, grouped by region if multiple areas mentioned",
+      "required": true
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "render": "numbered",
+      "guidance": "numbered list",
+      "required": true
+    }
+  ]
+}

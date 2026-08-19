@@ -1,0 +1,33 @@
+{
+  "template_id": "CR_NECK",
+  "name": "X-Ray Neck",
+  "modality": "CR",
+  "body_part": "Neck",
+  "examinations": [
+    "X-Ray Neck"
+  ],
+  "sections": [
+    {
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
+      "required": false,
+      "seen_in": 1
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 2
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {},
+  "exemplar_count": 3,
+  "example_source": "CR__NECK.txt"
+}

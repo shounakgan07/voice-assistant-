@@ -1,0 +1,41 @@
+{
+  "template_id": "CR_FOOT",
+  "name": "X-Ray Foot",
+  "modality": "CR",
+  "body_part": "Foot",
+  "examinations": [
+    "X-Ray Foot"
+  ],
+  "sections": [
+    {
+      "id": "findings",
+      "title": "Findings",
+      "required": true,
+      "seen_in": 3
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "required": true,
+      "seen_in": 3
+    }
+  ],
+  "field_labels": [],
+  "standard_lines": {
+    "impression": [
+      "No significant abnormality except for few age related degenerative changes."
+    ],
+    "findings": [
+      "The bones of the right/left foot/hand show normal alignment.",
+      "The bones show normal architecture.",
+      "The articular margins and joint space of various joints are normal.",
+      "No e/o any abnormal lytic lesions or periarticular osteopenia seen.",
+      "No e/o any reduction in joint space noted.",
+      "No soft tissue calcification is seen.",
+      "There is no evidence of fracture.",
+      "E/o few calcaneal osteophytes seen."
+    ]
+  },
+  "exemplar_count": 3,
+  "example_source": "CR__FOOT _A_P_OBL_.txt"
+}
