@@ -187,6 +187,27 @@
     border-top: 1px solid var(--line); background: var(--card);
   }
   .status { font-size: 12.5px; color: var(--muted); flex: 1; }
+
+  /* the report once it is signed off: still here, still on the page */
+  .final {
+    display: none; margin: 0 20px 16px; border-radius: 12px; overflow: hidden;
+    border: 1px solid #BFE0D3; background: var(--good-bg);
+  }
+  .final.show { display: block; }
+  .final-head {
+    display: flex; align-items: center; gap: 10px; padding: 11px 15px;
+    color: var(--good); font-size: 12.5px; font-weight: 600;
+  }
+  .final-head .tick {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--good); color: #fff;
+    display: grid; place-items: center; font-size: 11px; flex: none;
+  }
+  .final pre {
+    margin: 0; padding: 14px 16px; background: var(--card); border-top: 1px solid #CDE6DA;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap;
+    max-height: 320px; overflow: auto; color: var(--ink);
+  }
+  .final-path { font-family: var(--mono); font-size: 11px; color: var(--muted); font-weight: 400; }
 </style>
 </head>
 <body>
@@ -270,13 +291,26 @@
           <h3>Checks that need your eye</h3>
           <ul id="reasonList"></ul>
         </div>
+
+        <div class="final" id="final">
+          <div class="final-head">
+            <span class="tick">&#10003;</span>
+            <span id="finalTitle">Report finalised</span>
+            <span class="spacer"></span>
+            <span class="final-path" id="finalPath"></span>
+            <button class="btn quiet" id="copyFinal">Copy</button>
+            <button class="btn quiet" id="reopenFinal">Edit again</button>
+          </div>
+          <pre id="finalText"></pre>
+        </div>
       </section>
     </div>
 
     <footer class="foot">
       <span class="status" id="status"></span>
+      <button class="btn quiet" id="insertBtn" disabled title="Paste into whichever field was focused before you started">Insert into application</button>
       <button class="btn ghost" id="saveBtn" disabled>Save draft</button>
-      <button class="btn good" id="insertBtn" disabled>Insert report</button>
+      <button class="btn good" id="finalizeBtn" disabled>Finalise report</button>
     </footer>
   </main>
 </div>
@@ -420,6 +454,7 @@ async function poll() {
     $('micNote').textContent = rec ? 'listening' : st.state === 'busy' ? 'working' : 'ready';
 
     if (st.error) showError(st.error); else hideError();
+    showFinal(st.finalized);
     if (st.draft_version !== draftVersion) { draftVersion = st.draft_version; await loadDraft(); }
   } catch (e) { /* the app is closing, or the page is */ }
   setTimeout(poll, 120);
@@ -434,7 +469,7 @@ async function loadDraft() {
     box.innerHTML = '<div class="empty"><b>No draft yet</b>Pick a patient, then dictate. The format comes from their scan.</div>';
     $('reportMeta').textContent = 'nothing dictated yet';
     $('reasons').style.display = 'none';
-    $('insertBtn').disabled = $('saveBtn').disabled = true;
+    $('insertBtn').disabled = $('saveBtn').disabled = $('finalizeBtn').disabled = true;
     return;
   }
 
@@ -471,7 +506,7 @@ async function loadDraft() {
   const reasons = draft.reasons || [];
   $('reasons').style.display = reasons.length ? 'block' : 'none';
   $('reasonList').innerHTML = reasons.map(r => `<li>${esc(r)}</li>`).join('');
-  $('insertBtn').disabled = $('saveBtn').disabled = false;
+  $('insertBtn').disabled = $('saveBtn').disabled = $('finalizeBtn').disabled = false;
 }
 function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(62, ta.scrollHeight + 2) + 'px'; }
 
@@ -486,6 +521,16 @@ $('redoBtn').onclick = () => document.execCommand('redo');
 $('retryBtn').onclick = () => { hideError(); api.post('regenerate', {template_id: $('formatSelect').value}); setStatus('Retrying…'); };
 $('dismissBtn').onclick = () => { hideError(); api.post('dismiss-error'); };
 
+$('finalizeBtn').onclick = async () => {
+  const r = await api.post('finalize', {sections: collect()});
+  setStatus(r.error ? r.error : `Finalised — ${r.characters} characters saved`);
+};
+$('copyFinal').onclick = async () => {
+  try { await navigator.clipboard.writeText($('finalText').textContent); setStatus('Copied to the clipboard'); }
+  catch { setStatus('Could not reach the clipboard; select the text and copy it'); }
+};
+$('reopenFinal').onclick = () => { $('final').classList.remove('show'); lastFinal = null; setStatus('Editing again — finalise when you are done'); };
+
 $('insertBtn').onclick = async () => {
   const r = await api.post('insert', {sections: collect()});
   setStatus(r.error ? r.error : `Inserted ${r.characters} characters`);
@@ -495,11 +540,26 @@ $('saveBtn').onclick = async () => {
   setStatus(r.error ? r.error : `Saved to ${r.path}`);
 };
 
+let lastFinal = null;
+function showFinal(f) {
+  // Shown on the page rather than announced and forgotten. A radiologist who
+  // has just signed a report should be able to read it back without going
+  // looking for the file.
+  if (!f) { $('final').classList.remove('show'); lastFinal = null; return; }
+  if (lastFinal === f.at) return;
+  lastFinal = f.at;
+  $('finalTitle').textContent = `Report finalised${f.patient ? ' — ' + f.patient : ''}`;
+  $('finalPath').textContent = f.path || '';
+  $('finalText').textContent = f.text || '';
+  $('final').classList.add('show');
+  $('final').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+
 function showError(msg) { $('bannerText').textContent = msg; $('banner').classList.add('show'); }
 function hideError() { $('banner').classList.remove('show'); }
 
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); $('insertBtn').click(); }
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); $('finalizeBtn').click(); }
   if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); $('saveBtn').click(); }
 });
 

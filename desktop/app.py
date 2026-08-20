@@ -88,6 +88,7 @@ class DictationApp:
         self.forced_template = None     # the format the doctor picked in the UI
         self.dictate_target = None      # a section to dictate into, or None
         self.web_url = None             # the dashboard's address once it is served
+        self.finalized = None           # the last report signed off, for the page
 
         self._lock = threading.Lock()
         self._jobs: queue.Queue = queue.Queue()
@@ -170,6 +171,15 @@ class DictationApp:
             self.show_web_dashboard()
 
     def _dashboard_open(self) -> bool:
+        """Whether a draft has somewhere to go other than a modal.
+
+        Either kind counts. Checking only the tkinter one meant that with the
+        page served -- the default -- a finished dictation opened the old modal
+        window on top of the browser, which is the opposite of the point.
+        """
+        return bool(self.web_url) or bool(self.dashboard and self.dashboard.is_open())
+
+    def _window_dashboard_open(self) -> bool:
         return bool(self.dashboard and self.dashboard.is_open())
 
     def dictate_into(self, section_id: str | None) -> None:
@@ -191,6 +201,61 @@ class DictationApp:
         if self.current_draft is None:
             return
         self._jobs.put(("regenerate", template_id))
+
+    def finalize_report(self, sections: dict) -> dict:
+        """Complete the report where it was written.
+
+        The report does not leave the dashboard. It is written to the drafts
+        folder, marked final, and stays on screen -- a radiologist finishing a
+        report should not have to find another window to put it in, and pasting
+        into whatever happened to be focused is how a report lands in the wrong
+        application.
+
+        Inserting into an external field is still available and still what the
+        plain dictation path does; it is just no longer the only way to finish.
+        """
+        import json
+        from datetime import datetime
+        from pathlib import Path
+
+        from .report_review import assemble
+
+        draft = self.current_draft
+        if draft is None:
+            return {"error": "there is no draft to finalise"}
+
+        merged = {sid: sections.get(sid, draft.sections.get(sid, "") or "")
+                  for sid in draft.section_order}
+        text = assemble(draft.section_order, draft.section_titles, merged)
+        if not text.strip():
+            return {"error": "every section is empty"}
+
+        folder = Path(os.getenv("RADIOLOGY_REPORTS")
+                      or Path.home() / "Documents" / "VGVox reports")
+        folder.mkdir(parents=True, exist_ok=True)
+        study = draft.study or {}
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        stem = f"{study.get('patient_id') or 'report'}-{stamp}"
+
+        (folder / f"{stem}.txt").write_text(text, encoding="utf-8")
+        payload = draft.as_dict()
+        payload["sections"] = merged
+        payload["report_text"] = text
+        payload["finalised_at"] = datetime.now().isoformat(timespec="seconds")
+        (folder / f"{stem}.json").write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+        draft.sections.update(merged)
+        self.finalized = {
+            "text": text,
+            "path": str(folder / f"{stem}.txt"),
+            "patient": study.get("patient_name") or study.get("patient_id") or "",
+            "at": payload["finalised_at"],
+        }
+        self.draft_version += 1
+        log.info("report finalised: %s", folder / f"{stem}.txt")
+        self.tray.set_state(IDLE, "Report finalised")
+        return {"ok": True, "path": self.finalized["path"], "characters": len(text)}
 
     def post_dashboard_insert(self, text: str) -> None:
         """Insert what the doctor approved in the dashboard.
@@ -477,7 +542,7 @@ class DictationApp:
             )
         except Exception as exc:
             log.exception("report generation failed; inserting the transcript")
-            if self._dashboard_open():
+            if self._window_dashboard_open():
                 self.dashboard.post("error", f"Report generation failed: {exc}")
             self.tray.notify("Report failed",
                              "The transcript was kept and will be inserted instead.")
@@ -487,7 +552,7 @@ class DictationApp:
             # A draft that could not be built is not a reason to lose the
             # dictation: the doctor gets the transcript, and the reason.
             log.info("no report: %s", draft.reason)
-            if self._dashboard_open():
+            if self._window_dashboard_open():
                 self.dashboard.post("error", f"{draft.reason} The transcript was kept.")
                 self.dashboard.post("draft", None)
             self.last_error = f"{draft.reason} The transcript was kept."
@@ -512,7 +577,11 @@ class DictationApp:
         self.last_error = None
 
         if self._dashboard_open():
-            self.dashboard.post("draft", draft)
+            if self._window_dashboard_open():
+                self.dashboard.post("draft", draft)
+            # The page is already polling `current_draft`, set above, so it has
+            # the report before this returns. Nothing is inserted anywhere: the
+            # doctor reads, edits and finalises it where it appeared.
             self.tray.set_state(IDLE, "Draft ready in the dashboard")
             return None
 

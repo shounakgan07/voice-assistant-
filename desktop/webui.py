@@ -169,6 +169,7 @@ class Api:
             "dictating_into": getattr(self.app, "dictate_target", None),
             "draft_version": getattr(self.app, "draft_version", 0),
             "error": getattr(self.app, "last_error", None),
+            "finalized": getattr(self.app, "finalized", None),
         }
 
     def cases(self) -> list[dict]:
@@ -278,6 +279,10 @@ class Api:
             return self._select(body.get("patient_id"))
         if name == "format":
             return self._format(body.get("template_id"))
+        if name == "finalize":
+            return self.app.finalize_report(body.get("sections") or {})
+        if name == "text":
+            return {"text": self._sections_from(body.get("sections") or {})}
         if name == "insert":
             return self._insert(body.get("sections") or {})
         if name == "save":
