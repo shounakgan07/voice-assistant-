@@ -194,6 +194,9 @@ negation_kept = {"findings": "Both lung fields are clear. The cardiac size is no
 result = validate.validate(CHEST_XRAY, negation_kept)
 check("a preserved negative finding is not flagged", result.ok,
       "; ".join(str(f) for f in errors(result)))
+check("naming the study is not treated as a dropped finding",
+      not [f for f in result.findings if f.check == "coverage"],
+      "; ".join(str(f) for f in result.findings))
 
 # Bilateral is a legitimate reading of both sides named, and must not flag.
 both = {"findings": "Bilateral lower lobe nodules are seen."}
@@ -516,34 +519,55 @@ check("a findings section that is nothing but a conclusion is left alone",
 from radiology.parse import render_sections  # noqa: E402
 
 authored = registry.formats()
-check("the authored formats were imported", set(authored) >= {"CT", "MR", "CR"},
-      str(sorted(authored)))
+check("every modality the department wrote a format for is loaded",
+      set(authored) == {"CR", "CT", "DX", "MG", "MR", "US", "XA"}, str(sorted(authored)))
 
-ct = authored.get("CT", {})
-ct_ids = [s["id"] for s in ct.get("sections", [])]
-check("the CT format keeps the department's own sections",
-      ct_ids == ["clinical_history", "technique", "contrast_details", "findings",
-                 "impression"], str(ct_ids))
-check("Contrast Details is a section the mined templates never had",
-      "contrast_details" in ct_ids)
-check("the CT findings are bullets",
-      next(s for s in ct["sections"] if s["id"] == "findings")["render"] == "bullets")
-check("the CT impression is numbered",
-      next(s for s in ct["sections"] if s["id"] == "impression")["render"] == "numbered")
+# The formats differ in shape, and the differences are the department's own
+# decisions rather than anything this code chose. CT and MR are their detailed
+# formats; the rest are short.
+ct_ids = [s["id"] for s in authored["CT"]["sections"]]
+check("the CT format is the department's detailed shape",
+      ct_ids == ["clinical_profile", "technique", "findings", "impression"], str(ct_ids))
+
+mr_ids = [s["id"] for s in authored["MR"]["sections"]]
+check("the MR format matches CT's shape", mr_ids == ct_ids, str(mr_ids))
+
+cr_ids = [s["id"] for s in authored["CR"]["sections"]]
+check("the X-ray format has technique but no clinical profile",
+      cr_ids == ["technique", "findings", "impression"], str(cr_ids))
+
+for code in ("DX", "MG", "US"):
+    ids = [s["id"] for s in authored[code]["sections"]]
+    check(f"the {code} format opens with Scan Type",
+          ids == ["scan_type", "findings", "impression"], str(ids))
+
+xa_ids = [s["id"] for s in authored["XA"]["sections"]]
+check("the angiography format is a procedure note, not a report",
+      xa_ids == ["procedure_name", "performed_by", "procedure_notes", "adv"], str(xa_ids))
+
+# DX and CR are both plain radiography, and the mined templates merge them --
+# but the department authored a separate document for each, so they must not be
+# collapsed back together.
+check("DX and CR are kept apart",
+      authored["DX"]["template_id"] != authored["CR"]["template_id"])
+check("a DX study is not filed under the CR format",
+      context.detect("Fracture of the distal radius.",
+                     {"modality": "DX", "body_part": "WRIST"}).modality == "DX")
+
+# Layout is the department's instruction too.
+for code in ("CR", "CT", "DX", "MG", "MR", "US"):
+    sections = {s["id"]: s for s in authored[code]["sections"]}
+    check(f"{code} findings are bullets", sections["findings"]["render"] == "bullets")
+    check(f"{code} impression is numbered", sections["impression"]["render"] == "numbered")
+
 check("the instruction in brackets is kept for the prompt",
       "grouped by region" in
-      next(s for s in ct["sections"] if s["id"] == "findings")["guidance"])
+      next(s for s in authored["CT"]["sections"] if s["id"] == "findings")["guidance"])
+check("the patient list is not imported as a format",
+      not any("patient" in t["template_id"].lower() for t in authored.values()),
+      str(sorted(authored)))
 
-mr_ids = [s["id"] for s in authored.get("MR", {}).get("sections", [])]
-check("the MR format has Recommendation, which the corpus does not",
-      "recommendation" in mr_ids, str(mr_ids))
-check("the MR format has Sequences Performed", "sequences_performed" in mr_ids, str(mr_ids))
-
-cr = authored.get("CR", {})
-check("the X-Ray impression is a paragraph, not a list",
-      next(s for s in cr["sections"] if s["id"] == "impression")["render"] == "paragraph")
-
-# A named format outranks the mined template for that modality.
+ct = authored["CT"]
 d = context.detect("Both lung fields are clear.", forced_modality="CR")
 check("naming a format still resolves a modality", d.modality == "CR", str(d.modality))
 
@@ -554,7 +578,7 @@ rendered = render_sections(ct, {
     "findings": ("Tree in bud nodules in the right upper lobe.\n"
                  "A cavitary lesion in the left lower lobe."),
     "impression": "Active tuberculosis.\nSuggest sputum AFB.",
-    "clinical_history": "Fever and cough for three weeks.",
+    "clinical_profile": "Fever and cough for three weeks.",
 })
 check("bullets are applied to the findings",
       rendered["findings"].count("\u2022") == 2, repr(rendered["findings"]))
@@ -562,8 +586,8 @@ check("the impression is numbered",
       rendered["impression"].startswith("1. ") and "2. " in rendered["impression"],
       repr(rendered["impression"]))
 check("a paragraph section is left as prose",
-      rendered["clinical_history"] == "Fever and cough for three weeks.",
-      repr(rendered["clinical_history"]))
+      rendered["clinical_profile"] == "Fever and cough for three weeks.",
+      repr(rendered["clinical_profile"]))
 
 # A marker the model wrote itself must not be doubled up.
 doubled = render_sections(ct, {"impression": "- Active tuberculosis.\n- Suggest sputum AFB."})

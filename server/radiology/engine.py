@@ -157,15 +157,23 @@ def generate(transcript: str, study: dict | None = None,
     detection = context_module.detect(transcript, study if study else None,
                                       forced_modality=forced_modality)
 
-    # A named format is an instruction, so it outranks whatever detection made
-    # of the words. The authored document says which sections the department
-    # wants and how each one is laid out; body part still comes from the
-    # dictation, but it no longer decides the shape of the report.
+    # Which format, in order of authority:
+    #
+    #   1. the doctor picked one in the review window
+    #   2. the department authored one for this modality
+    #   3. the template mined from what they have already filed
+    #
+    # The authored format applies however the modality was established -- said
+    # out loud, read off the scan header, or inferred from the words. A
+    # department that has written down how its CT reports look has answered the
+    # question for every CT report, not only the ones where somebody remembered
+    # to say so.
     template = None
-    if forced_modality and not template_id:
-        template = registry.authored_for(forced_modality)
+    if not template_id and detection.modality:
+        template = registry.authored_for(detection.modality)
         if template:
-            log.info("using the authored %s format", forced_modality)
+            log.info("using the authored %s format (modality from %s)",
+                     detection.modality, detection.source)
 
     if template is None:
         chosen = template_id or detection.template_id
@@ -199,7 +207,8 @@ def generate(transcript: str, study: dict | None = None,
 
     try:
         built = report_builder.build_report(transcript, template, detection_dict,
-                                            exemplar_source=exemplar_source)
+                                            exemplar_source=exemplar_source,
+                                            study=study)
     except report_builder.ReportUnavailable as exc:
         log.warning("report generation unavailable: %s", exc)
         return Draft(

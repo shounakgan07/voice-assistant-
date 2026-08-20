@@ -374,6 +374,82 @@ def _split_impression(sections: dict[str, str]) -> dict[str, str]:
     return sections
 
 
+def _patient_header(study: dict | None) -> str:
+    """The patient line, as the department's own reports lay it out.
+
+    Their filed reports carry Patient ID / Name / Age / Sex / Accession Number
+    / Referring Physician / Study Date, so that is the order used here.
+    """
+    if not study:
+        return ""
+    name = study.get("patient_name") or ""
+    age, sex = study.get("age") or "", study.get("sex") or ""
+    sex = {"M": "Male", "F": "Female"}.get(sex.upper(), sex)
+
+    lines = []
+    who = name
+    bracket = " / ".join(b for b in (age, sex) if b)
+    if bracket:
+        who = f"{who} ({bracket})" if who else f"({bracket})"
+    if who:
+        lines.append(who)
+    for label, key in (("Patient ID", "patient_id"),
+                       ("Accession Number", "accession_number"),
+                       ("Referring Physician", "referring_physician"),
+                       ("Study Date", "study_date")):
+        value = (study.get(key) or "").strip()
+        if value:
+            lines.append(f"{label}: {value}")
+    return "\n".join(lines)
+
+
+def _examination_line(study: dict | None) -> str:
+    if not study:
+        return ""
+    described = (study.get("study_description") or study.get("series_description") or "").strip()
+    if described:
+        return described
+    parts = [study.get("modality") or "", study.get("body_part") or ""]
+    return " ".join(p for p in parts if p).strip()
+
+
+# Sections that describe the study rather than the patient's findings. They are
+# filled from the scan header because that is where the answer is -- asking the
+# radiologist to dictate their own patient's name is asking them to read it off
+# the screen and say it out loud, which is the work this tool removes.
+_FROM_STUDY = {
+    "patient_information": _patient_header,
+    "patient_details": _patient_header,
+    "examination": _examination_line,
+}
+
+
+def _fill_from_study(sections: dict[str, str], template: dict,
+                     study: dict | None) -> tuple[dict[str, str], list[str]]:
+    """Fill the study-derived sections. Returns the sections and which were filled.
+
+    Only ever fills a section the model left empty. A radiologist who dictated
+    a patient detail themselves has said something the header did not, and
+    overwriting it with the header would be the tool contradicting the doctor.
+    """
+    if not study:
+        return sections, []
+
+    filled = []
+    out = dict(sections)
+    for section in template.get("sections", []):
+        builder = _FROM_STUDY.get(section["id"])
+        if builder is None or (out.get(section["id"]) or "").strip():
+            continue
+        value = builder(study)
+        if value:
+            out[section["id"]] = value
+            filled.append(section["id"])
+    if filled:
+        log.info("filled %s from the scan header", ", ".join(filled))
+    return out, filled
+
+
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z]{4,}", (text or "").lower()))
 
@@ -498,7 +574,7 @@ def _borrowed_terms(sections: dict[str, str], exemplar: str, transcript: str) ->
 
 
 def build_report(transcript: str, template: dict, detection: dict | None = None,
-                 exemplar_source: str | None = None) -> dict:
+                 exemplar_source: str | None = None, study: dict | None = None) -> dict:
     """Fill `template` from `transcript`. Raises ReportUnavailable if no LLM.
 
     `exemplar_source` names the filed report to model this one on; without it
@@ -531,6 +607,7 @@ def build_report(transcript: str, template: dict, detection: dict | None = None,
         value = data.get(section["id"], "")
         sections[section["id"]] = value.strip() if isinstance(value, str) else ""
 
+    sections, from_study = _fill_from_study(sections, template, study)
     sections = _strip_echoed_headings(sections, template)
     sections = _drop_meta_commentary(sections)
     sections = _drop_exemplar_leakage(sections, exemplar, transcript)
@@ -542,7 +619,12 @@ def build_report(transcript: str, template: dict, detection: dict | None = None,
     # over them would flag every one of them as not traceable to the dictation
     # -- which is true, and is exactly why they are shown in a different colour
     # instead of being checked as if the doctor had said them.
-    result = validate.validate(transcript, sections)
+    # The study-derived sections are held back from validation. They come from
+    # the scan header rather than the dictation, so every check that compares
+    # them against what the doctor said would flag them -- correctly, and
+    # uselessly.
+    checked = {k: v for k, v in sections.items() if k not in from_study}
+    result = validate.validate(transcript, checked)
     for section, word in _borrowed_terms(sections, exemplar, transcript):
         result.add("borrowed_term", section,
                    f'"{word}" appears in the example report for this examination but was '
@@ -576,6 +658,7 @@ def build_report(transcript: str, template: dict, detection: dict | None = None,
         "sections": sections,
         "dictated_sections": dictated,
         "templated_lines": templated,
+        "from_study": from_study,
         "exemplar_source": (chosen or {}).get("source"),
         "exemplar_choices": [e.get("source") for e in matches],
         "section_order": [s["id"] for s in template["sections"]],

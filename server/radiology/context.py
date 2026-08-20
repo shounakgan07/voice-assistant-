@@ -111,10 +111,11 @@ def _from_dicom(dicom: dict) -> tuple[str | None, str | None, str | None, list[s
     if contrast:
         evidence.append(f"DICOM {chit}")
 
-    # CR and DX are both plain radiography and share templates; the corpus files
-    # them together and so does the miner.
-    if modality == "DX":
-        modality = "CR"
+    # DX is left as DX. Both it and CR are plain radiography and the mined
+    # templates merge them, but the department has authored a separate format
+    # for each -- collapsing here would file a DX study under the CR format and
+    # the doctor would never see why. `_score` does the merging instead, and
+    # only for the mined templates that genuinely have no DX of their own.
     return modality, body_part, contrast, evidence
 
 
@@ -166,14 +167,19 @@ def _score(modality: str | None, body_part: str | None, source: str) -> list[Can
     weight = {"requested": 1.0, "dicom": 1.0, "viewer": 0.9,
               "dictation": 0.75, "corpus": 0.6}.get(source, 0.5)
 
+    # The mined templates were derived with DX filed under CR, so a DX study
+    # scores against the CR ones. An authored DX format, where one exists, is
+    # chosen before this runs and never reaches here.
+    mined_modality = "CR" if modality == "DX" else modality
+
     candidates = []
     for template in registry.templates().values():
         score = 0.0
         evidence = []
-        if modality and template["modality"] == modality:
+        if mined_modality and template["modality"] == mined_modality:
             score += 0.6
-            evidence.append(f"modality {modality}")
-        elif modality:
+            evidence.append(f"modality {modality}")  # as detected, not as merged
+        elif mined_modality:
             continue        # wrong modality is disqualifying, not merely worse
         if body_part and template["body_part"] == body_part:
             score += 0.4

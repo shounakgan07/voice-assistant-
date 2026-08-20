@@ -49,3 +49,10 @@ hf_xet>=1.0
 # search site-packages.
 nvidia-cublas-cu12; platform_machine != "arm64"
 nvidia-cudnn-cu12; platform_machine != "arm64"
+
+# Reads the patient and study out of the scan itself, so the radiologist does
+# not have to say which format they want. Only the header is parsed --
+# `stop_before_pixels` -- so a 300 MB series opens as fast as a 300 KB one.
+# Without it, RADIOLOGY_CONTEXT=dicom: logs once and falls back to detecting
+# the examination from the dictation.
+pydicom>=3.0

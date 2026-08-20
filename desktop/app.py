@@ -15,7 +15,7 @@ import os
 import queue
 import threading
 
-from . import audio, inject, layout, pipeline, refine, report_review, review
+from . import audio, dashboard as dashboard_module, inject, layout, pipeline, refine, report_review, review
 from .keys import ChordListener, ChordSpec
 from .overlay import Overlay
 from .tray import Tray
@@ -91,7 +91,12 @@ class DictationApp:
             on_toggle=self.toggle,
             on_quit=self._shutdown,
             overlay=self.overlay,
+            on_dashboard=self.show_dashboard,
         )
+        # Built on demand: a radiologist who never opens it pays nothing, and
+        # the tray still works on a machine where Tk cannot start at all.
+        self.dashboard = None
+
         self.listener = ChordListener(self.hotkey, self.toggle)
         self._worker = threading.Thread(target=self._run_worker, name="dictation", daemon=True)
 
@@ -100,6 +105,8 @@ class DictationApp:
     def run(self) -> None:
         self._worker.start()
         self.listener.start()
+        if _env("DESKTOP_DASHBOARD", "off").lower() in ("on", "1", "true", "yes"):
+            self.show_dashboard()
         try:
             self.tray.run()   # blocks, pumping the message loop
         finally:
@@ -107,6 +114,30 @@ class DictationApp:
 
     def _shutdown(self) -> None:
         self._jobs.put(("quit", None))
+
+    def show_dashboard(self) -> None:
+        """Open the reporting window, or bring it forward if it is already up."""
+        try:
+            if self.dashboard is None:
+                self.dashboard = dashboard_module.Dashboard(self)
+            self.dashboard.open()
+        except Exception:
+            # A dashboard that will not start must not take the hotkey with it.
+            log.exception("could not open the dashboard")
+            self.tray.notify("Dashboard unavailable",
+                             "The reporting window could not be opened; the hotkey still works.")
+
+    def _dashboard_open(self) -> bool:
+        return bool(self.dashboard and self.dashboard.is_open())
+
+    def post_dashboard_insert(self, text: str) -> None:
+        """Insert what the doctor approved in the dashboard.
+
+        Queued rather than done here: this is called on the dashboard's Tk
+        thread, and restoring a window and driving the clipboard belong to the
+        worker like every other slow, Win32-touching thing.
+        """
+        self._jobs.put(("insert", text))
 
     # -- the hotkey --------------------------------------------------------
 
@@ -177,6 +208,12 @@ class DictationApp:
                 return
             if kind == "start":
                 self._start_recording()
+            elif kind == "insert":
+                if not inject.restore_target(self._target):
+                    self.tray.notify("Could not reach the field",
+                                     "The window you dictated into is gone; nothing was inserted.")
+                else:
+                    inject.insert(_payload, self.insert_method)
             elif kind == "stop":
                 try:
                     self._finish_recording()
@@ -322,8 +359,10 @@ class DictationApp:
                 spoken_language=(result or {}).get("spoken_language"),
                 forced_modality=requested.modality if requested else None,
             )
-        except Exception:
+        except Exception as exc:
             log.exception("report generation failed; inserting the transcript")
+            if self._dashboard_open():
+                self.dashboard.post("error", f"Report generation failed: {exc}")
             self.tray.notify("Report failed",
                              "The transcript was kept and will be inserted instead.")
             return text
@@ -332,6 +371,9 @@ class DictationApp:
             # A draft that could not be built is not a reason to lose the
             # dictation: the doctor gets the transcript, and the reason.
             log.info("no report: %s", draft.reason)
+            if self._dashboard_open():
+                self.dashboard.post("error", f"{draft.reason} The transcript was kept.")
+                self.dashboard.post("draft", None)
             self.tray.notify("No report generated", f"{draft.reason} Inserting the transcript.")
             return text
 
@@ -345,9 +387,17 @@ class DictationApp:
                                              spoken_language=draft.spoken_language,
                                              forced_modality=requested.modality if requested else None)
 
-        # Always shown. A structured report is a document the doctor signs, and
-        # inserting one they have not read -- however well every check went --
-        # is not a thing this tool does.
+        # With the dashboard open, the draft goes there: it is already in front
+        # of the doctor, with the patient and the format above it, and a modal
+        # on top of it would be a second window asking the same question.
+        if self._dashboard_open():
+            self.dashboard.post("draft", draft)
+            self.tray.set_state(IDLE, "Draft ready in the dashboard")
+            return None
+
+        # Otherwise the modal, which is always shown. A structured report is a
+        # document the doctor signs, and inserting one they have not read --
+        # however well every check went -- is not a thing this tool does.
         return report_review.confirm(draft, regenerate=regenerate, target_title=title)
 
     def _maybe_review(self, text: str, result) -> str | None:

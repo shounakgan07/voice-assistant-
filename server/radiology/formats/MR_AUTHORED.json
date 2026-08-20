@@ -4,25 +4,18 @@
   "modality": "MR",
   "body_part": null,
   "authored": true,
-  "source_document": "MR Format.docx",
+  "source_document": "MR Format (1).docx",
   "sections": [
     {
-      "id": "patient_information",
-      "title": "Patient Information",
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
       "render": "paragraph",
       "guidance": "",
       "required": false
     },
     {
-      "id": "clinical_indication",
-      "title": "Clinical Indication",
-      "render": "paragraph",
-      "guidance": "",
-      "required": false
-    },
-    {
-      "id": "sequences_performed",
-      "title": "Sequences Performed",
+      "id": "technique",
+      "title": "Technique",
       "render": "paragraph",
       "guidance": "",
       "required": false
@@ -40,13 +33,6 @@
       "render": "numbered",
       "guidance": "numbered list, most significant finding first",
       "required": true
-    },
-    {
-      "id": "recommendation",
-      "title": "Recommendation",
-      "render": "paragraph",
-      "guidance": "",
-      "required": false
     }
   ]
 }

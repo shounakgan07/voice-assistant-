@@ -42,7 +42,7 @@ NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_INFO = 0x01, 0x02, 0x04, 0x10
 WM_TRAY = WM_APP + 1
 WM_DRAIN = WM_APP + 2
 
-ID_TOGGLE, ID_QUIT = 1, 2
+ID_TOGGLE, ID_QUIT, ID_DASHBOARD = 1, 2, 3
 
 MF_STRING = 0x0000
 TPM_RIGHTBUTTON = 0x0002
@@ -107,10 +107,13 @@ def _make_icon(bgr: tuple[int, int, int]):
 
 
 class Tray:
-    def __init__(self, title: str, on_toggle, on_quit, overlay=None):
+    def __init__(self, title: str, on_toggle, on_quit, overlay=None, on_dashboard=None):
         self.title = title
         self.on_toggle = on_toggle
         self.on_quit = on_quit
+        # Optional, so a build without the dashboard shows a menu without it
+        # rather than an entry that does nothing.
+        self.on_dashboard = on_dashboard
         # Owned here only because a Win32 window belongs to the thread that
         # created it, and this class owns the message-loop thread. The overlay
         # is otherwise independent of the tray.
@@ -206,6 +209,8 @@ class Tray:
         menu = user32.CreatePopupMenu()
         label = "Stop dictation" if self._state == "recording" else "Start dictation"
         user32.AppendMenuW(menu, MF_STRING, ID_TOGGLE, label)
+        if self.on_dashboard:
+            user32.AppendMenuW(menu, MF_STRING, ID_DASHBOARD, "Reporting dashboard")
         user32.AppendMenuW(menu, MF_STRING, ID_QUIT, "Quit")
 
         point = wintypes.POINT()
@@ -231,6 +236,8 @@ class Tray:
             command = wparam & 0xFFFF
             if command == ID_TOGGLE:
                 self.on_toggle()
+            elif command == ID_DASHBOARD and self.on_dashboard:
+                self.on_dashboard()
             elif command == ID_QUIT:
                 user32.PostMessageW(hwnd, WM_DESTROY, 0, 0)
             return 0

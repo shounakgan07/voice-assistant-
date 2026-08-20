@@ -35,16 +35,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
-# Which modality each document is for, taken from its filename. The names are
-# the department's own, so the mapping is stated rather than guessed.
+# Which modality each document is for, taken from its filename. The department
+# names these files by PACS modality code, so the code is what is matched.
+#
+# CR and DX are kept apart here even though both are plain radiography and the
+# filed report corpus mixes them. The department has written a separate format
+# for each, and a format is an instruction: if they wanted one format for both
+# they would have written one document.
 FILENAME_MODALITY = [
-    (r"x\s*-?\s*ray|xray|radiograph|\bcr\b|\bdx\b", "CR"),
+    (r"\bdx\b", "DX"),
+    (r"\bcr\b|x\s*-?\s*ray|xray|radiograph", "CR"),
     (r"\bct\b|computed", "CT"),
     (r"\bmr\b|\bmri\b|magnetic", "MR"),
-    (r"ultra\s?sound|\bus\b|sonograph", "US"),
-    (r"mammograph|\bmg\b", "MG"),
-    (r"angiograph|\bxa\b", "XA"),
+    (r"\bus\b|ultra\s?sound|sonograph", "US"),
+    (r"\bmg\b|mammograph", "MG"),
+    (r"\bxa\b|angiograph", "XA"),
 ]
+
+# Documents in the format folder that are not formats. `patient_data.docx` is
+# the test worklist and lives here because that is where the department put it.
+NOT_A_FORMAT = re.compile(r"patient[\s_-]*data|worklist|readme", re.I)
 
 # The layout instruction in brackets. Anything not recognised falls back to a
 # paragraph, which is the shape a section has when nobody said otherwise.
@@ -123,7 +133,7 @@ def parse_format(path: Path) -> dict | None:
 
     return {
         "template_id": f"{modality}_AUTHORED",
-        "name": path.stem.strip(),
+        "name": re.sub(r"\s*\(\d+\)\s*$", "", path.stem).strip(),
         "modality": modality,
         "body_part": None,
         "authored": True,
@@ -148,6 +158,9 @@ def main() -> int:
 
     written = 0
     for path in sorted(args.formats.glob("*.docx")):
+        if NOT_A_FORMAT.search(path.stem):
+            print(f"  skipped {path.name}: not a report format")
+            continue
         template = parse_format(path)
         if not template:
             continue

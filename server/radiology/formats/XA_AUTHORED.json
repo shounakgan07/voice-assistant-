@@ -1,0 +1,38 @@
+{
+  "template_id": "XA_AUTHORED",
+  "name": "XA Format",
+  "modality": "XA",
+  "body_part": null,
+  "authored": true,
+  "source_document": "XA Format.docx",
+  "sections": [
+    {
+      "id": "procedure_name",
+      "title": "Procedure Name",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "performed_by",
+      "title": "Performed By",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "procedure_notes",
+      "title": "Procedure Notes",
+      "render": "bullets",
+      "guidance": "bullet points",
+      "required": false
+    },
+    {
+      "id": "adv",
+      "title": "Adv",
+      "render": "numbered",
+      "guidance": "numbered list",
+      "required": false
+    }
+  ]
+}

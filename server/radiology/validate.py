@@ -385,6 +385,42 @@ def check_omissions(transcript: str, report: str, section: str, result: Result) 
                    severity="warning")
 
 
+# Words that name the study rather than describe the patient. A radiologist
+# opens with "X-ray chest PA view" or "MRI brain plain", and that sentence is
+# absorbed into the report's format and heading rather than appearing under
+# Findings -- so demanding it appear would flag the opening line of half the
+# dictations in the department.
+_STUDY_WORDS = {
+    "xray", "ray", "scan", "study", "view", "views", "film", "films", "image",
+    "images", "plain", "contrast", "post", "pre", "axial", "sagittal", "coronal",
+    "sequence", "sequences", "protocol", "series", "performed", "done", "taken",
+    "lateral", "oblique", "erect", "supine", "prone", "screening", "routine",
+    "brain", "chest", "abdomen", "pelvis", "spine", "neck", "thorax", "head",
+    "knee", "shoulder", "wrist", "ankle", "hip", "elbow", "breast", "thyroid",
+    "cervical", "lumbar", "dorsal", "lumbosacral", "whole", "both", "bilateral",
+    "computed", "tomography", "magnetic", "resonance", "ultrasound", "sonography",
+    "radiograph", "mammography", "angiography", "doppler", "hrct", "cect", "nect",
+    "ncct", "usg", "mri", "with", "without", "left", "right",
+}
+
+
+def _is_a_finding(sentence: str) -> bool:
+    """Whether a dictated sentence says something about the patient.
+
+    Counted in content words rather than characters. A 20-character floor
+    skipped "No pleural effusion" -- nineteen characters, a complete clinical
+    statement, and exactly the kind of negative finding whose absence changes
+    what the report says.
+
+    A sentence made only of study words is naming the examination, not
+    reporting on it, and is not expected to reappear in the findings.
+    """
+    words = re.findall(r"[a-z]{4,}", sentence.lower())
+    if len(words) < 2:
+        return False
+    return len([w for w in words if w not in _STUDY_WORDS]) >= 2
+
+
 def check_coverage(transcript: str, report: str, section: str, result: Result) -> None:
     """Every clinical sentence dictated must appear somewhere in the report.
 
@@ -402,7 +438,13 @@ def check_coverage(transcript: str, report: str, section: str, result: Result) -
     report. That tolerates the rewording the model is asked to do, and still
     catches a sentence that is simply gone.
     """
-    said = [s.strip() for s in _SENTENCE.findall(transcript) if len(s.strip()) > 20]
+    # Counted in content words rather than characters. A 20-character floor
+    # skipped "No pleural effusion" -- nineteen characters, a complete clinical
+    # statement, and precisely the kind of negative finding whose absence
+    # changes what the report says. Two content words is the shortest thing
+    # worth checking; one is a fragment.
+    said = [s.strip() for s in _SENTENCE.findall(transcript)
+            if _is_a_finding(s)]
     if not said:
         return
 

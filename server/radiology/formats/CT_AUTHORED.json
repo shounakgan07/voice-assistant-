@@ -4,11 +4,11 @@
   "modality": "CT",
   "body_part": null,
   "authored": true,
-  "source_document": "CT Format.docx",
+  "source_document": "CT Format (1).docx",
   "sections": [
     {
-      "id": "clinical_history",
-      "title": "Clinical History",
+      "id": "clinical_profile",
+      "title": "Clinical Profile",
       "render": "paragraph",
       "guidance": "",
       "required": false
@@ -16,13 +16,6 @@
     {
       "id": "technique",
       "title": "Technique",
-      "render": "paragraph",
-      "guidance": "",
-      "required": false
-    },
-    {
-      "id": "contrast_details",
-      "title": "Contrast Details",
       "render": "paragraph",
       "guidance": "",
       "required": false

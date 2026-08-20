@@ -1,14 +1,14 @@
 {
   "template_id": "CR_AUTHORED",
-  "name": "X-Ray Format",
+  "name": "CR Format",
   "modality": "CR",
   "body_part": null,
   "authored": true,
-  "source_document": "X-Ray Format.docx",
+  "source_document": "CR Format.docx",
   "sections": [
     {
-      "id": "examination",
-      "title": "Examination",
+      "id": "technique",
+      "title": "Technique",
       "render": "paragraph",
       "guidance": "",
       "required": false
@@ -17,14 +17,14 @@
       "id": "findings",
       "title": "Findings",
       "render": "bullets",
-      "guidance": "bullet points, one observation per line",
+      "guidance": "bullet points, one finding per line",
       "required": true
     },
     {
       "id": "impression",
       "title": "Impression",
-      "render": "paragraph",
-      "guidance": "single paragraph, 1–2 sentences",
+      "render": "numbered",
+      "guidance": "numbered list, most significant finding first",
       "required": true
     }
   ]

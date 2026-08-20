@@ -1,0 +1,31 @@
+{
+  "template_id": "US_AUTHORED",
+  "name": "US Format",
+  "modality": "US",
+  "body_part": null,
+  "authored": true,
+  "source_document": "US Format.docx",
+  "sections": [
+    {
+      "id": "scan_type",
+      "title": "Scan Type",
+      "render": "paragraph",
+      "guidance": "",
+      "required": false
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "render": "bullets",
+      "guidance": "bullet points, one finding per line",
+      "required": true
+    },
+    {
+      "id": "impression",
+      "title": "Impression",
+      "render": "numbered",
+      "guidance": "numbered list, most significant finding first",
+      "required": true
+    }
+  ]
+}

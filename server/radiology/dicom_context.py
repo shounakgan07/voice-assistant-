@@ -6,13 +6,18 @@ attach a report to the wrong study, and it will do it without anything looking
 broken. So this module is an interface with three honest implementations and no
 pretending:
 
-  NoContext      there is no viewer integration. Returns nothing, and the
-                 examination is detected from the dictation alone.
-  MockContext    a fixed study, from JSON, for development and the tests.
-  FileContext    reads a context file that a viewer writes. This is the one
-                 real integration point, and it is a file rather than a socket
-                 because every PACS viewer can be made to write a file and few
-                 of them can be made to call an API.
+  NoContext          there is no integration. Returns nothing, and the
+                     examination is detected from the dictation alone.
+  MockContext        a fixed study, from JSON, for development and the tests.
+  FileContext        a context file a viewer rewrites per study. A file rather
+                     than a socket because every PACS viewer can be made to
+                     write one and few can be made to call an API.
+  ScanFolderContext  the scans themselves. Reads the newest study's header out
+                     of a folder the scanner or PACS writes into, which needs
+                     nothing from any other system.
+  WorklistContext    a typed list of patients, for testing before any scan
+                     exists. Same fields, so the pipeline behind it cannot tell
+                     the two apart.
 
 The fields are DICOM's own, so a real integration fills them from the header
 with no translation: PatientID, StudyInstanceUID, AccessionNumber, Modality,
@@ -21,9 +26,9 @@ report header -- seen in the filed reports -- asks for Patient ID, Name, Age,
 Sex, Accession Number, Modality, Referring Physician and Study Date, which is
 the same set.
 
-Nothing here reads a DICOM file. Parsing pixel data is a different job with a
-different dependency, and the report pipeline only ever needs the header
-fields, which a viewer already has.
+No pixel data is ever read. `dicom_reader` stops at the end of the header,
+which is where every field above lives, so a 300 MB series costs the same to
+open as a 300 KB one.
 """
 
 from __future__ import annotations
@@ -69,9 +74,20 @@ class StudyContext:
                         self.series_description, self.study_uid, self.accession_number))
 
     def label(self) -> str:
-        """A one-line description for the review window."""
-        bits = [b for b in (self.patient_id, self.study_description or self.modality) if b]
-        return " / ".join(bits) if bits else "no study context"
+        """A one-line description for the review window.
+
+        Patient first, because that is what the doctor checks they are
+        reporting on before they read a word of the findings.
+        """
+        who = " ".join(b for b in (self.patient_name, _bracket(self.age, self.sex)) if b)
+        bits = [b for b in (who, self.patient_id,
+                            self.study_description or self.modality) if b]
+        return "  \u00b7  ".join(bits) if bits else "no study context"
+
+
+def _bracket(age: str, sex: str) -> str:
+    inner = " / ".join(b for b in (age, {"M": "Male", "F": "Female"}.get(sex, sex)) if b)
+    return f"({inner})" if inner else ""
 
 
 class ContextProvider:
@@ -165,14 +181,100 @@ class FileContext(ContextProvider):
         return StudyContext(source="file", extra=extra, **fields)
 
 
+class ScanFolderContext(ContextProvider):
+    """Reads the newest study from a folder the scanner or PACS writes into.
+
+    The real integration, and the one that needs nothing from anybody else: no
+    viewer plugin, no API, no file written by hand. Point it at wherever scans
+    land and the header answers who the patient is and what was scanned.
+
+    Rescanned on each dictation rather than cached, because the doctor moves on
+    to the next patient and a cached study would file the next report against
+    the last one.
+    """
+
+    name = "dicom"
+
+    def __init__(self, folder: Path):
+        self.folder = Path(folder)
+        if not self.folder.exists():
+            log.warning("scan folder does not exist yet: %s", self.folder)
+
+    def current(self) -> StudyContext:
+        from . import dicom_reader
+
+        study = dicom_reader.newest(self.folder)
+        if study is None:
+            return StudyContext(source="dicom:empty")
+
+        data = study.as_dict()
+        known = {f for f in StudyContext.__dataclass_fields__ if f not in ("extra", "source")}
+        fields = {k: v for k, v in data.items() if k in known}
+        extra = {k: v for k, v in data.items() if k not in known and k != "source"}
+        extra["files"] = study.files
+        extra["path"] = study.path
+        log.info("study: %s / %s / %s %s",
+                 study.patient_id or "no id", study.patient_name or "no name",
+                 study.modality, study.body_part or study.study_description)
+        return StudyContext(source="dicom", extra=extra, **fields)
+
+
+class WorklistContext(ContextProvider):
+    """The patient to report on, taken from a typed list.
+
+    For testing before the scans arrive. Produces exactly the fields
+    `ScanFolderContext` produces, so the pipeline behind it cannot tell which
+    one it is talking to and nothing has to change on the day it switches.
+
+    Which patient is chosen comes from `RADIOLOGY_PATIENT` -- an id or part of
+    a name -- and without it the newest study wins, the same rule the scans
+    follow. Re-read on every dictation, so changing the setting takes effect on
+    the next one rather than at the next restart.
+    """
+
+    name = "worklist"
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def current(self) -> StudyContext:
+        from . import worklist
+
+        patients = worklist.load(self.path)
+        if not patients:
+            return StudyContext(source="worklist:empty")
+
+        wanted = (os.getenv("RADIOLOGY_PATIENT") or "").strip() or None
+        patient = worklist.select(patients, wanted)
+        if patient is None:
+            return StudyContext(source="worklist:empty")
+
+        known = {f for f in StudyContext.__dataclass_fields__ if f not in ("extra", "source")}
+        fields = {k: str(v) for k, v in patient.items() if k in known}
+        extra = {k: v for k, v in patient.items() if k not in known and k != "source"}
+        extra["worklist_size"] = len(patients)
+        log.info("worklist patient: %s / %s / %s %s",
+                 fields.get("patient_id", "no id"), fields.get("patient_name", "no name"),
+                 fields.get("modality", "?"), fields.get("body_part", ""))
+        return StudyContext(source="worklist", extra=extra, **fields)
+
+
 def get_provider() -> ContextProvider:
     """Choose a provider from the environment.
 
         RADIOLOGY_CONTEXT=none                    (default)
+        RADIOLOGY_CONTEXT=dicom:D:\\scans          a folder scans arrive in
+        RADIOLOGY_CONTEXT=worklist:file\\format\\patient_data.docx
+                                                  a typed list, for testing;
+                                                  RADIOLOGY_PATIENT picks one
         RADIOLOGY_CONTEXT=file:C:\\path\\study.json
         RADIOLOGY_CONTEXT=mock:{"modality": "CT", "study_description": "HRCT CHEST"}
     """
     setting = (os.getenv("RADIOLOGY_CONTEXT") or "none").strip()
+    if setting.startswith("dicom:"):
+        return ScanFolderContext(Path(setting[6:].strip()))
+    if setting.startswith("worklist:"):
+        return WorklistContext(Path(setting[9:].strip()))
     if setting.startswith("file:"):
         return FileContext(Path(setting[5:].strip()))
     if setting.startswith("mock:"):
