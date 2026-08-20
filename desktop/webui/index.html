@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VG Vox — Reporting</title>
+<style>
+  :root {
+    --bg:        #F1F4F6;
+    --card:      #FFFFFF;
+    --sunken:    #F6F8F9;
+    --ink:       #101A20;
+    --muted:     #5C6B77;
+    --faint:     #93A1AC;
+    --line:      #E3E9ED;
+    --accent:    #106C7A;
+    --accent-2:  #E6F2F3;
+    --amber:     #9A6608;
+    --amber-bg:  #FDF3E2;
+    --danger:    #A62B2B;
+    --danger-bg: #FBEDED;
+    --good:      #146B4E;
+    --good-bg:   #E6F4EF;
+    --rec:       #C62828;
+    --radius:    14px;
+    --shadow:    0 1px 2px rgba(16,26,32,.04), 0 8px 24px rgba(16,26,32,.06);
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- shell ---------- */
+  .app { display: grid; grid-template-columns: 296px 1fr; height: 100vh; }
+
+  /* ---------- sidebar ---------- */
+  .side { background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 20px 22px 14px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; letter-spacing: .02em;
+  }
+  .brand b { font-size: 15px; letter-spacing: -.01em; }
+  .brand span { display: block; font-size: 11px; color: var(--faint); font-weight: 400; }
+
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 8px; }
+  .side-head h2 { margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  .pill-count { font-family: var(--mono); font-size: 11px; color: var(--muted); background: var(--sunken); padding: 1px 8px; border-radius: 20px; }
+  .icon-btn { color: var(--accent); padding: 2px 6px; border-radius: 8px; font-size: 13px; }
+  .icon-btn:hover { background: var(--accent-2); }
+
+  .cases { overflow-y: auto; padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+  .case {
+    display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center;
+    padding: 9px 10px; border-radius: 11px; cursor: pointer; border: 1px solid transparent;
+  }
+  .case:hover { background: var(--sunken); }
+  .case[aria-selected="true"] { background: var(--accent-2); border-color: #C9E2E5; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12px; font-weight: 600; color: #fff; letter-spacing: .02em;
+  }
+  .case-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip {
+    font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 6px; background: var(--sunken); color: var(--muted);
+  }
+  .chip.CT { background: #E8F1FB; color: #1B5B92; }
+  .chip.MR { background: #EFEBFB; color: #57459C; }
+  .chip.CR, .chip.DX { background: #E9F3EC; color: #22694A; }
+  .chip.US { background: #FDF0E4; color: #96591A; }
+  .chip.MG { background: #FBEAF1; color: #9B3567; }
+  .chip.XA { background: #FDECEC; color: #9E3232; }
+
+  /* ---------- main ---------- */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .scroll { overflow-y: auto; padding: 18px 22px 0; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  /* context bar */
+  .context { display: flex; align-items: center; gap: 18px; padding: 16px 20px; flex-wrap: wrap; }
+  .who { display: flex; align-items: center; gap: 13px; flex: 1; min-width: 260px; }
+  .who .avatar { width: 46px; height: 46px; font-size: 15px; }
+  .who h1 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+  .facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; align-items: center; }
+  .fact { font-size: 12px; color: var(--muted); }
+  .fact b { color: var(--ink); font-weight: 600; }
+  .dot { color: var(--faint); }
+
+  .fmt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fmt-label { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); width: 100%; text-align: right; }
+  select {
+    font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); min-width: 210px;
+  }
+  .btn {
+    padding: 7px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    background: var(--accent); color: #fff;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.ghost { background: var(--sunken); color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: #EDF1F3; }
+  .btn.good { background: var(--good); }
+  .btn.quiet { background: transparent; color: var(--accent); padding: 6px 8px; }
+  .btn.quiet:hover { background: var(--accent-2); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; filter: none; }
+  .note { font-size: 11.5px; color: var(--muted); width: 100%; text-align: right; }
+  .note.warn { color: var(--amber); font-weight: 600; }
+
+  /* mic */
+  .mic { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 16px 20px; }
+  .rec-btn {
+    display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 11px;
+    background: var(--accent); color: #fff; font-weight: 600; font-size: 14px;
+  }
+  .rec-btn.recording { background: var(--rec); }
+  .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .rec-btn.recording .rec-dot { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+  @media (prefers-reduced-motion: reduce) { .rec-btn.recording .rec-dot { animation: none } }
+
+  canvas { display: block; width: 100%; height: 46px; }
+  .mic-meta { text-align: right; }
+  .elapsed { font-family: var(--mono); font-size: 21px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kbd {
+    font-family: var(--mono); font-size: 10.5px; background: var(--sunken);
+    border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--muted);
+  }
+  .state-line { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  /* banner */
+  .banner {
+    display: none; align-items: center; gap: 12px; padding: 13px 18px;
+    background: var(--danger-bg); border: 1px solid #F0D5D5; border-radius: var(--radius); color: var(--danger);
+  }
+  .banner.show { display: flex; }
+  .banner p { margin: 0; flex: 1; font-size: 13px; }
+
+  /* report */
+  .report-head { display: flex; align-items: center; gap: 10px; padding: 15px 20px 4px; flex-wrap: wrap; }
+  .report-head h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+  .meta { font-size: 11.5px; color: var(--faint); }
+  .spacer { flex: 1; }
+
+  .section { padding: 8px 20px 4px; }
+  .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .sec-title { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .flag { font-size: 10.5px; font-weight: 600; color: var(--amber); background: var(--amber-bg); padding: 1px 8px; border-radius: 20px; }
+  .vgvox {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700;
+    color: var(--accent); background: var(--accent-2); padding: 3px 9px; border-radius: 20px;
+  }
+  .vgvox:hover { background: #D8EAEC; }
+  .vgvox.live { background: var(--rec); color: #fff; }
+  .vgvox svg { width: 11px; height: 11px; }
+
+  .editor {
+    width: 100%; min-height: 62px; resize: vertical; font: inherit; font-size: 13.5px;
+    line-height: 1.62; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--sunken); color: var(--ink);
+  }
+  .editor:focus { outline: none; border-color: var(--accent); background: var(--card); }
+  .section.flagged .editor { border-color: #E8CBA4; background: #FEFAF3; }
+  .templated-note { font-size: 11px; color: var(--amber); margin: 4px 2px 0; }
+
+  .reasons { margin: 6px 20px 14px; padding: 12px 14px; background: var(--amber-bg); border-radius: 11px; }
+  .reasons h3 { margin: 0 0 5px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--amber); }
+  .reasons li { font-size: 12.5px; color: #7A5209; margin-bottom: 3px; }
+  .reasons ul { margin: 0; padding-left: 17px; }
+
+  .empty { padding: 40px 20px; text-align: center; color: var(--faint); }
+  .empty b { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+
+  /* footer */
+  .foot {
+    display: flex; align-items: center; gap: 10px; padding: 14px 22px;
+    border-top: 1px solid var(--line); background: var(--card);
+  }
+  .status { font-size: 12.5px; color: var(--muted); flex: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= sidebar ================= -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">VG</div>
+      <div><b>VG Vox</b><span>Radiology reporting</span></div>
+    </div>
+
+    <div class="side-head">
+      <h2>Cases</h2>
+      <span style="display:flex;align-items:center;gap:6px">
+        <span class="pill-count" id="caseCount">0</span>
+        <button class="icon-btn" id="reloadCases" title="Reload the worklist">&#8635;</button>
+      </span>
+    </div>
+    <div class="cases" id="cases"></div>
+  </aside>
+
+  <!-- ================= main ================= -->
+  <main class="main">
+    <div class="scroll">
+
+      <!-- context bar -->
+      <section class="card context">
+        <div class="who">
+          <div class="avatar" id="avatar" style="background:#B6C2CB">–</div>
+          <div>
+            <h1 id="patientName">No patient selected</h1>
+            <div class="facts" id="facts"><span class="fact">Pick a case on the left</span></div>
+          </div>
+        </div>
+        <div class="fmt">
+          <span class="fmt-label">Detected format</span>
+          <select id="formatSelect"></select>
+          <button class="btn" id="confirmFormat">Confirm</button>
+          <span class="note" id="formatNote"></span>
+        </div>
+      </section>
+
+      <!-- mic -->
+      <section class="card mic">
+        <button class="rec-btn" id="recBtn"><span class="rec-dot"></span><span id="recText">Start dictation</span></button>
+        <div>
+          <canvas id="wave"></canvas>
+          <div class="state-line" id="stateLine">Idle &middot; press <span class="kbd" id="hotkey">Ctrl+Win</span> anywhere</div>
+        </div>
+        <div class="mic-meta">
+          <div class="elapsed" id="elapsed">00:00</div>
+          <div class="meta" id="micNote">ready</div>
+        </div>
+      </section>
+
+      <!-- error -->
+      <div class="banner" id="banner">
+        <p id="bannerText"></p>
+        <button class="btn ghost" id="retryBtn">Retry</button>
+        <button class="btn quiet" id="dismissBtn">Dismiss</button>
+      </div>
+
+      <!-- report -->
+      <section class="card" id="reportCard">
+        <div class="report-head">
+          <h2>Draft report</h2>
+          <span class="meta" id="reportMeta">nothing dictated yet</span>
+          <span class="spacer"></span>
+          <button class="vgvox" id="dictateAll" title="Re-dictate and rebuild the whole report">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11Z"/></svg>
+            VG Vox &middot; whole report
+          </button>
+          <button class="btn quiet" id="undoBtn">Undo</button>
+          <button class="btn quiet" id="redoBtn">Redo</button>
+        </div>
+        <div id="sections">
+          <div class="empty"><b>No draft yet</b>Pick a patient, then dictate. The format comes from their scan.</div>
+        </div>
+        <div class="reasons" id="reasons" style="display:none">
+          <h3>Checks that need your eye</h3>
+          <ul id="reasonList"></ul>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <span class="status" id="status"></span>
+      <button class="btn ghost" id="saveBtn" disabled>Save draft</button>
+      <button class="btn good" id="insertBtn" disabled>Insert report</button>
+    </footer>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = {
+  get: n => fetch('/api/' + n).then(r => r.json()),
+  post: (n, b) => fetch('/api/' + n, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                      body: JSON.stringify(b || {})}).then(r => r.json()),
+};
+
+let draftVersion = -1, editing = new Map(), currentDraft = null, dictatingInto = null;
+
+/* ---------- avatars: a stable colour per patient, not a random one ------- */
+const AVATAR_HUES = ['#3E7C9B','#7A5EA8','#2F8069','#A2653C','#9B4A6B','#4A6DA8','#2F7F8C','#8A6A2E'];
+function hueFor(seed) {
+  let h = 0; for (const c of seed || '') h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return AVATAR_HUES[h % AVATAR_HUES.length];
+}
+const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+/* ---------- cases -------------------------------------------------------- */
+async function loadCases() {
+  const {cases} = await api.get('cases');
+  $('caseCount').textContent = cases.length;
+  const box = $('cases');
+  box.innerHTML = '';
+  for (const c of cases) {
+    const el = document.createElement('div');
+    el.className = 'case';
+    el.setAttribute('role', 'option');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-selected', c.selected ? 'true' : 'false');
+    el.innerHTML = `
+      <div class="avatar" style="background:${hueFor(c.id || c.name)}">${initials(c.name)}</div>
+      <div style="min-width:0">
+        <div class="case-name">${esc(c.name || c.id)}</div>
+        <div class="case-sub">${esc(c.study || [c.modality, c.body_part].filter(Boolean).join(' '))}</div>
+      </div>
+      <span class="chip ${esc(c.modality)}">${esc(c.modality || '—')}</span>`;
+    const pick = async () => { await api.post('select', {patient_id: c.id}); await Promise.all([loadCases(), loadContext()]); };
+    el.onclick = pick;
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+    box.appendChild(el);
+  }
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+/* ---------- context bar -------------------------------------------------- */
+async function loadContext() {
+  const ctx = await api.get('context');
+  const s = ctx.study || {};
+  const name = s.patient_name || 'No patient selected';
+  $('patientName').textContent = name;
+  $('avatar').textContent = initials(s.patient_name);
+  $('avatar').style.background = hueFor(s.patient_id || s.patient_name || '');
+
+  const sex = ({M: 'Male', F: 'Female'})[(s.sex || '').toUpperCase()] || s.sex || '';
+  const facts = [
+    s.age && `<span class="fact"><b>${esc(s.age)}</b></span>`,
+    sex && `<span class="fact">${esc(sex)}</span>`,
+    s.patient_id && `<span class="fact">ID <b>${esc(s.patient_id)}</b></span>`,
+    s.modality && `<span class="fact">${esc(s.modality)}</span>`,
+    s.body_part && `<span class="fact">${esc(s.body_part)}</span>`,
+    s.study_description && `<span class="fact"><b>${esc(s.study_description)}</b></span>`,
+  ].filter(Boolean);
+  $('facts').innerHTML = facts.length ? facts.join('<span class="dot">&middot;</span>')
+                                      : '<span class="fact">Pick a case on the left</span>';
+
+  const sel = $('formatSelect');
+  sel.innerHTML = '';
+  for (const f of ctx.formats || []) {
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = f.authored ? `${f.name}  (department format)` : f.name;
+    sel.appendChild(o);
+  }
+  if (ctx.template_id) sel.value = ctx.template_id;
+
+  const note = $('formatNote');
+  if (ctx.needs_confirmation) { note.textContent = ctx.reason || 'confirm this is right'; note.className = 'note warn'; }
+  else { note.textContent = ctx.source ? `from ${ctx.source}` : ''; note.className = 'note'; }
+}
+
+$('confirmFormat').onclick = async () => {
+  await api.post('format', {template_id: $('formatSelect').value});
+  $('formatNote').textContent = 'confirmed'; $('formatNote').className = 'note';
+};
+$('formatSelect').onchange = async () => {
+  await api.post('format', {template_id: $('formatSelect').value});
+  $('formatNote').textContent = 'chosen by you'; $('formatNote').className = 'note';
+  if (currentDraft) { setStatus('Rebuilding in the new format…'); api.post('regenerate', {template_id: $('formatSelect').value}); }
+};
+$('reloadCases').onclick = () => { loadCases(); loadContext(); setStatus('Worklist reloaded'); };
+
+/* ---------- waveform ----------------------------------------------------- */
+const cvs = $('wave'), ctx2d = cvs.getContext('2d');
+function drawWave(levels, live) {
+  const dpr = devicePixelRatio || 1;
+  const w = cvs.clientWidth, h = cvs.clientHeight;
+  if (cvs.width !== w * dpr) { cvs.width = w * dpr; cvs.height = h * dpr; }
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx2d.clearRect(0, 0, w, h);
+  const n = levels.length, step = w / n, mid = h / 2;
+  ctx2d.lineCap = 'round';
+  ctx2d.strokeStyle = live ? '#C62828' : '#CBD5DB';
+  ctx2d.lineWidth = Math.max(2, step * .5);
+  for (let i = 0; i < n; i++) {
+    // Square-rooted because raw RMS spends most of its range near zero, and a
+    // meter that looks dead while someone is speaking is worse than no meter.
+    const a = Math.max(1, Math.min(1, Math.sqrt(levels[i]) * 1.6) * (mid - 3));
+    const x = i * step + step / 2;
+    ctx2d.beginPath(); ctx2d.moveTo(x, mid - a); ctx2d.lineTo(x, mid + a); ctx2d.stroke();
+  }
+}
+
+/* ---------- polling ------------------------------------------------------ */
+async function poll() {
+  try {
+    const st = await api.get('state');
+    const rec = st.state === 'recording';
+    drawWave(st.levels || [], rec);
+    $('hotkey').textContent = st.hotkey || 'Ctrl+Win';
+    $('recBtn').className = 'rec-btn' + (rec ? ' recording' : '');
+    $('recText').textContent = rec ? 'Stop and report' : 'Start dictation';
+    const secs = Math.floor(st.elapsed || 0);
+    $('elapsed').textContent = `${String(Math.floor(secs / 60)).padStart(2,'0')}:${String(secs % 60).padStart(2,'0')}`;
+    $('elapsed').style.color = rec ? '#C62828' : '';
+
+    dictatingInto = st.dictating_into || null;
+    document.querySelectorAll('.vgvox').forEach(b => b.classList.remove('live'));
+    if (rec && dictatingInto) {
+      const b = document.querySelector(`.vgvox[data-section="${dictatingInto}"]`);
+      if (b) b.classList.add('live');
+    }
+    $('stateLine').innerHTML = rec
+      ? (dictatingInto ? `Recording into <b>${esc(dictatingInto)}</b>` : 'Recording &middot; press again to stop')
+      : st.state === 'busy' ? 'Building the report…'
+      : `Idle &middot; press <span class="kbd">${esc(st.hotkey || 'Ctrl+Win')}</span> anywhere`;
+    $('micNote').textContent = rec ? 'listening' : st.state === 'busy' ? 'working' : 'ready';
+
+    if (st.error) showError(st.error); else hideError();
+    if (st.draft_version !== draftVersion) { draftVersion = st.draft_version; await loadDraft(); }
+  } catch (e) { /* the app is closing, or the page is */ }
+  setTimeout(poll, 120);
+}
+
+/* ---------- draft -------------------------------------------------------- */
+async function loadDraft() {
+  const {draft} = await api.get('draft');
+  currentDraft = draft;
+  const box = $('sections');
+  if (!draft) {
+    box.innerHTML = '<div class="empty"><b>No draft yet</b>Pick a patient, then dictate. The format comes from their scan.</div>';
+    $('reportMeta').textContent = 'nothing dictated yet';
+    $('reasons').style.display = 'none';
+    $('insertBtn').disabled = $('saveBtn').disabled = true;
+    return;
+  }
+
+  box.innerHTML = '';
+  for (const s of draft.sections) {
+    const wrap = document.createElement('div');
+    wrap.className = 'section' + (s.flagged ? ' flagged' : '');
+    wrap.innerHTML = `
+      <div class="sec-head">
+        <span class="sec-title">${esc(s.title)}</span>
+        ${s.flagged ? '<span class="flag">check this</span>' : ''}
+        <span class="spacer"></span>
+        <button class="vgvox" data-section="${esc(s.id)}" title="Dictate into ${esc(s.title)}">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11Z"/></svg>
+          VG Vox
+        </button>
+      </div>
+      <textarea class="editor" data-section="${esc(s.id)}" rows="3"></textarea>
+      ${s.templated.length ? `<p class="templated-note">${s.templated.length} line(s) here are the department's standard wording, not your dictation</p>` : ''}`;
+    const ta = wrap.querySelector('textarea');
+    ta.value = editing.get(s.id) ?? s.text;
+    ta.oninput = () => { editing.set(s.id, ta.value); autoGrow(ta); };
+    box.appendChild(wrap);
+    autoGrow(ta);
+  }
+  box.querySelectorAll('.vgvox[data-section]').forEach(b => {
+    b.onclick = () => { api.post('dictate', {section: b.dataset.section}); setStatus(`Dictating into ${b.dataset.section}…`); };
+  });
+
+  $('reportMeta').textContent =
+    `${draft.template_name || ''} · ${draft.elapsed}s · ` +
+    (draft.needs_review ? `${draft.sections.filter(s => s.flagged).length} flagged` : 'all checks passed');
+
+  const reasons = draft.reasons || [];
+  $('reasons').style.display = reasons.length ? 'block' : 'none';
+  $('reasonList').innerHTML = reasons.map(r => `<li>${esc(r)}</li>`).join('');
+  $('insertBtn').disabled = $('saveBtn').disabled = false;
+}
+function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(62, ta.scrollHeight + 2) + 'px'; }
+
+/* ---------- actions ------------------------------------------------------ */
+const collect = () => Object.fromEntries([...document.querySelectorAll('.editor')].map(t => [t.dataset.section, t.value]));
+const setStatus = t => { $('status').textContent = t; };
+
+$('recBtn').onclick = () => api.post('record');
+$('dictateAll').onclick = () => { api.post('dictate', {section: null}); setStatus('Dictating a new report…'); };
+$('undoBtn').onclick = () => document.execCommand('undo');
+$('redoBtn').onclick = () => document.execCommand('redo');
+$('retryBtn').onclick = () => { hideError(); api.post('regenerate', {template_id: $('formatSelect').value}); setStatus('Retrying…'); };
+$('dismissBtn').onclick = () => { hideError(); api.post('dismiss-error'); };
+
+$('insertBtn').onclick = async () => {
+  const r = await api.post('insert', {sections: collect()});
+  setStatus(r.error ? r.error : `Inserted ${r.characters} characters`);
+};
+$('saveBtn').onclick = async () => {
+  const r = await api.post('save', {sections: collect()});
+  setStatus(r.error ? r.error : `Saved to ${r.path}`);
+};
+
+function showError(msg) { $('bannerText').textContent = msg; $('banner').classList.add('show'); }
+function hideError() { $('banner').classList.remove('show'); }
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); $('insertBtn').click(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); $('saveBtn').click(); }
+});
+
+loadCases(); loadContext(); poll();
+</script>
+</body>
+</html>

@@ -78,6 +78,17 @@ class DictationApp:
         self.layout = _env("DESKTOP_LAYOUT", "on").lower() in ("on", "1", "true", "yes")
 
         self.state = IDLE
+        # Read by the dashboard, written here. Single assignments of immutable
+        # values, so a reader on another thread sees one or the other and never
+        # half of either.
+        self.current_draft = None
+        self.draft_version = 0          # bumped so the page knows to re-fetch
+        self.recording_started = None
+        self.last_error = None
+        self.forced_template = None     # the format the doctor picked in the UI
+        self.dictate_target = None      # a section to dictate into, or None
+        self.web_url = None             # the dashboard's address once it is served
+
         self._lock = threading.Lock()
         self._jobs: queue.Queue = queue.Queue()
         self._recorder = audio.Recorder(max_seconds=self.max_seconds)
@@ -91,7 +102,7 @@ class DictationApp:
             on_toggle=self.toggle,
             on_quit=self._shutdown,
             overlay=self.overlay,
-            on_dashboard=self.show_dashboard,
+            on_dashboard=self.open_dashboard,
         )
         # Built on demand: a radiologist who never opens it pays nothing, and
         # the tray still works on a machine where Tk cannot start at all.
@@ -106,7 +117,7 @@ class DictationApp:
         self._worker.start()
         self.listener.start()
         if _env("DESKTOP_DASHBOARD", "off").lower() in ("on", "1", "true", "yes"):
-            self.show_dashboard()
+            self.open_dashboard()
         try:
             self.tray.run()   # blocks, pumping the message loop
         finally:
@@ -114,6 +125,25 @@ class DictationApp:
 
     def _shutdown(self) -> None:
         self._jobs.put(("quit", None))
+
+    def show_web_dashboard(self) -> None:
+        """Serve the dashboard and open it in the browser.
+
+        Started once and left running; opening it again just points the browser
+        at the same URL rather than binding a second port.
+        """
+        import webbrowser
+
+        from . import webui
+
+        try:
+            if not self.web_url:
+                self.web_url = webui.serve(self)
+            webbrowser.open(self.web_url)
+        except Exception:
+            log.exception("could not start the web dashboard")
+            self.tray.notify("Dashboard unavailable",
+                             "The reporting page could not be served; the hotkey still works.")
 
     def show_dashboard(self) -> None:
         """Open the reporting window, or bring it forward if it is already up."""
@@ -127,8 +157,40 @@ class DictationApp:
             self.tray.notify("Dashboard unavailable",
                              "The reporting window could not be opened; the hotkey still works.")
 
+    def open_dashboard(self) -> None:
+        """Whichever dashboard is configured.
+
+        `web` is the one built to be looked at; `window` is the tkinter one,
+        which needs no browser and is what to fall back to on a machine where
+        opening one is not wanted.
+        """
+        if _env("DESKTOP_DASHBOARD_KIND", "web").lower() == "window":
+            self.show_dashboard()
+        else:
+            self.show_web_dashboard()
+
     def _dashboard_open(self) -> bool:
         return bool(self.dashboard and self.dashboard.is_open())
+
+    def dictate_into(self, section_id: str | None) -> None:
+        """Send the next dictation into one section instead of building a report.
+
+        The VG Vox button beside a section. What follows is transcribed and
+        corrected exactly as always and then appended to that section -- no
+        template detection, no re-sorting, and none of the other sections
+        touched, because the doctor is fixing one paragraph rather than
+        redoing the report.
+        """
+        self.dictate_target = section_id
+        log.info("next dictation goes into %s", section_id or "the whole report")
+        if self.state == IDLE:
+            self.toggle()
+
+    def regenerate_draft(self, template_id: str | None) -> None:
+        """Rebuild the current draft, optionally in a different format."""
+        if self.current_draft is None:
+            return
+        self._jobs.put(("regenerate", template_id))
 
     def post_dashboard_insert(self, text: str) -> None:
         """Insert what the doctor approved in the dashboard.
@@ -187,6 +249,9 @@ class DictationApp:
             self.tray.set_state(IDLE)
             self.tray.notify("Microphone unavailable", str(exc))
             return
+        import time
+
+        self.recording_started = time.time()
         self.tray.set_state(RECORDING, f"Recording - {self.hotkey.label()} to stop")
         self.overlay.show(RECORDING)
 
@@ -208,6 +273,22 @@ class DictationApp:
                 return
             if kind == "start":
                 self._start_recording()
+            elif kind == "regenerate":
+                try:
+                    from radiology import engine as radiology_engine
+
+                    draft = self.current_draft
+                    self.tray.set_state(WORKING, "Rebuilding the report...")
+                    self.current_draft = radiology_engine.generate(
+                        draft.transcript, study=draft.study, template_id=_payload,
+                        spoken=draft.spoken, spoken_language=draft.spoken_language)
+                    self.draft_version += 1
+                    self.last_error = None
+                except Exception as exc:
+                    log.exception("regeneration failed")
+                    self.last_error = f"Could not rebuild the report: {exc}"
+                finally:
+                    self.tray.set_state(IDLE)
             elif kind == "insert":
                 if not inject.restore_target(self._target):
                     self.tray.notify("Could not reach the field",
@@ -221,6 +302,7 @@ class DictationApp:
                     log.exception("dictation failed")
                     self.tray.notify("Dictation failed", str(exc))
                 finally:
+                    self.recording_started = None
                     with self._lock:
                         self.state = IDLE
                     self.tray.set_state(IDLE)
@@ -276,6 +358,16 @@ class DictationApp:
         # doctor to check a dose -- and be unclickable while doing it.
         self.overlay.hide()
 
+        # A section was asked for by name, so this dictation is an edit to that
+        # section rather than a new report. Everything before this point is
+        # unchanged -- the same transcription, the same corrector, the same
+        # refinement and its guards.
+        if self.dictate_target:
+            section = self.dictate_target
+            self.dictate_target = None
+            self._append_to_section(section, text)
+            return None
+
         requested = None
         if self.mode == TRIGGER:
             from radiology import trigger as trigger_module
@@ -310,6 +402,29 @@ class DictationApp:
             self.tray.notify("Could not reach the field", "The window you dictated into is gone; nothing was inserted.")
             return
         inject.insert(text, self.insert_method)
+
+    def _append_to_section(self, section_id: str, text: str) -> None:
+        """Add a dictated sentence to one section of the current draft.
+
+        Appended rather than replaced: the doctor pressed the button beside a
+        section that already says something, and the obvious reading is that
+        they are adding to it. Deleting what is there would be a destructive
+        answer to an ambiguous gesture.
+        """
+        draft = self.current_draft
+        if draft is None or section_id not in draft.sections:
+            log.info("no draft to dictate into; inserting the text instead")
+            self.last_error = ("There is no draft open, so the dictation was inserted "
+                               "as text instead.")
+            if inject.restore_target(self._target):
+                inject.insert(text, self.insert_method)
+            return
+
+        existing = (draft.sections.get(section_id) or "").rstrip()
+        draft.sections[section_id] = f"{existing}\n{text}".strip() if existing else text
+        self.draft_version += 1
+        log.info("added %d characters to %s", len(text), section_id)
+        self.tray.set_state(IDLE, f"Added to {draft.section_titles.get(section_id, section_id)}")
 
     # -- radiology ---------------------------------------------------------
 
@@ -358,6 +473,7 @@ class DictationApp:
                 spoken=(result or {}).get("original_transcript"),
                 spoken_language=(result or {}).get("spoken_language"),
                 forced_modality=requested.modality if requested else None,
+                template_id=self.forced_template,
             )
         except Exception as exc:
             log.exception("report generation failed; inserting the transcript")
@@ -374,6 +490,7 @@ class DictationApp:
             if self._dashboard_open():
                 self.dashboard.post("error", f"{draft.reason} The transcript was kept.")
                 self.dashboard.post("draft", None)
+            self.last_error = f"{draft.reason} The transcript was kept."
             self.tray.notify("No report generated", f"{draft.reason} Inserting the transcript.")
             return text
 
@@ -390,6 +507,10 @@ class DictationApp:
         # With the dashboard open, the draft goes there: it is already in front
         # of the doctor, with the patient and the format above it, and a modal
         # on top of it would be a second window asking the same question.
+        self.current_draft = draft
+        self.draft_version += 1
+        self.last_error = None
+
         if self._dashboard_open():
             self.dashboard.post("draft", draft)
             self.tray.set_state(IDLE, "Draft ready in the dashboard")
