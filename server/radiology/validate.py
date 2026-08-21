@@ -57,6 +57,41 @@ _LATERALITY = {
 # written L4-L5 or L4/5.
 _LEVEL = re.compile(r"\b([CTDLS])\s*-?\s*(\d{1,2})\b", re.I)
 
+# T1 and T2 are the first two thoracic vertebrae and also the two commonest
+# MRI pulse sequences, and every MRI report names the sequences it used.
+# "Sequences include T1, T2 and PD fat saturated images" mentions no vertebra
+# at all, and reading it as two meant the guard reported that the radiologist
+# had dictated T1 and T2 and the report had dropped them -- on every MRI, for
+# a finding that was never there. A warning that fires on every report is one
+# that gets read past, which costs the warnings that are real.
+#
+# Only T1 and T2 are ambiguous. T3 upwards, and every C, L and S level, are
+# left exactly as they were.
+_SEQUENCE_WORDS = re.compile(
+    r"\b(sequences?|weighted|fat[\s-]?sat(?:urated)?|PD|STIR|FLAIR|DWI|SWI|GRE|"
+    r"TSE|FSE|multi[\s-]?sequence|axial|sagittal|coronal)\b", re.I)
+
+# A range is a range whatever else the sentence says: "disc bulge at T1-T2"
+# names two vertebrae even in a sentence that also names the sequences used
+# to see them.
+_LEVEL_RANGE = re.compile(r"\b[CTDLS]\s*\d{1,2}\s*[-/]\s*[CTDLS]?\s*\d{1,2}\b", re.I)
+
+_AMBIGUOUS = {"T1", "T2"}
+
+
+def _spans_where(pattern, text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in pattern.finditer(text)]
+
+
+def _sentence_spans_with_sequences(text: str) -> list[tuple[int, int]]:
+    """Sentences that are talking about how the scan was taken."""
+    return [m.span() for m in re.finditer(r"[^.;]+[.;]?", text)
+            if _SEQUENCE_WORDS.search(m.group(0))]
+
+
+def _inside(span: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
+    return any(start <= span[0] and span[1] <= end for start, end in spans)
+
 _ANATOMY_PAIRS = [
     (r"\bupper\s+lobe\b", r"\blower\s+lobe\b"),
     (r"\bupper\s+lobe\b", r"\bmiddle\s+lobe\b"),
@@ -83,6 +118,24 @@ _NEG_FILLER = {
 }
 
 _SENTENCE = re.compile(r"[^.;\n]+[.;\n]?")
+
+# A sentence about the dictation rather than about the patient. "Slice
+# thickness was not specified" is the model answering the question it was
+# asked instead of reporting what was said -- and in a filed report it reads
+# as the radiologist having noted the omission, which they did not.
+#
+# Lives here rather than in report_builder because both need it: that module
+# blanks a section made of nothing else, and `check_commentary` below flags
+# the one that arrives among real sentences, where deleting it would be an
+# edit to a clinical document made behind the doctor's back.
+COMMENTARY = re.compile(
+    r"(?:radiologist|doctor|dictation|transcript|report)\s+(?:did\s+not|does\s+not|didn't|doesn't)"
+    r"|not\s+(?:provided|dictated|mentioned|stated|specified|described|available)"
+    r"|no\s+(?:impression|findings?|technique|clinical\s+history|information)\s+"
+    r"(?:was|were|is|are)\s+(?:given|provided|dictated|mentioned|stated)"
+    r"|^\s*(?:n/?a|none|nil|empty)\s*$",
+    re.I,
+)
 
 
 @dataclass
@@ -160,7 +213,19 @@ def _tokens(text: str) -> set[str]:
 
 
 def _numbers(text: str) -> Counter:
-    return Counter(n.replace(",", ".").rstrip(".") for n in _NUMBER.findall(text))
+    """Free-standing numbers: sizes, counts, durations.
+
+    The digit inside a level or a sequence name is not one of them. It is
+    already checked, more precisely, by `check_levels` -- and counting it here
+    as well is what turned "T1, T2 and PD" into a complaint that the numbers 1
+    and 2 had gone missing from the report.
+    """
+    tokens = _spans_where(_LEVEL, text)
+    return Counter(
+        m.group(0).replace(",", ".").rstrip(".")
+        for m in _NUMBER.finditer(text)
+        if not _inside(m.span(), tokens)
+    )
 
 
 def _measurements(text: str) -> Counter:
@@ -170,10 +235,19 @@ def _measurements(text: str) -> Counter:
 def _levels(text: str) -> Counter:
     # D and T name the same vertebrae; the department uses both, and treating
     # them as different would flag every dorsal spine report.
-    return Counter(
-        ("T" if m.group(1).upper() == "D" else m.group(1).upper()) + str(int(m.group(2)))
-        for m in _LEVEL.finditer(text)
-    )
+    sequences = _sentence_spans_with_sequences(text)
+    ranges = _spans_where(_LEVEL_RANGE, text)
+
+    counts: Counter = Counter()
+    for m in _LEVEL.finditer(text):
+        letter = "T" if m.group(1).upper() == "D" else m.group(1).upper()
+        token = f"{letter}{int(m.group(2))}"
+        if (token in _AMBIGUOUS
+                and not _inside(m.span(), ranges)
+                and _inside(m.span(), sequences)):
+            continue   # a pulse sequence, not a vertebra
+        counts[token] += 1
+    return counts
 
 
 def _laterality(text: str) -> Counter:
@@ -461,6 +535,30 @@ def check_coverage(transcript: str, report: str, section: str, result: Result) -
 
 # Run against each section, because each is a claim in its own right and an
 # invention in one is an invention regardless of what the others say.
+def check_commentary(transcript: str, report: str, section: str, result: Result) -> None:
+    """Flag commentary about the dictation that the radiologist did not dictate.
+
+    Not deleted. `report_builder._drop_meta_commentary` blanks a section that
+    is nothing but commentary, deliberately and only then: removing a sentence
+    from a section that also carries real content is an edit to a clinical
+    document, and this codebase does not make those without being asked. So
+    the sentence stays and the doctor is told it is there.
+
+    A phrase the radiologist actually said is left alone. "The patient could
+    not be positioned prone" is a fact about the examination, and it matches
+    the same pattern.
+    """
+    said = transcript.lower()
+    for sentence in (line.strip() for line in _SENTENCE.findall(report or "")):
+        if not sentence or not COMMENTARY.search(sentence):
+            continue
+        if sentence.lower().rstrip(".;") in said:
+            continue
+        result.add("commentary", section,
+                   f"this describes the dictation rather than the patient, and was not "
+                   f"dictated: {sentence.strip()!r}", severity="warning")
+
+
 SECTION_CHECKS = (
     check_numbers,
     check_measurements,
@@ -469,6 +567,7 @@ SECTION_CHECKS = (
     check_anatomy,
     check_negation,
     check_provenance,
+    check_commentary,
 )
 
 # Run once against the assembled report, because asking whether something was

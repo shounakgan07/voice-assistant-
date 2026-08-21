@@ -620,6 +620,196 @@ check("rewording a finding is not treated as dropping it",
           if f.check == "coverage"])
 
 
+# --------------------------------------------------------------------------
+# The shoulder MRI dictated against a CT chest patient
+#
+# One real dictation, three separate failures, all of which reached the doctor
+# as a report in the wrong format with two sentences missing and two warnings
+# that were not true. Each is pinned here.
+# --------------------------------------------------------------------------
+
+SHOULDER = (
+    "Chronic right shoulder pain and weakness, especially during overhead activities "
+    "for 3 months. Pain started after gym workout accompanied by a clicking sensation "
+    "and a feeling of joint instability. Multi-planar, multi-sequence MRI of the right "
+    "shoulder was performed without intravenous contrast. Sequences include T1, T2 and "
+    "PD fat saturated images in axial, sagittal and coronal planes. Fluid signal "
+    "intensity is seen extending through the distal tendon footprint, consistent with "
+    "full thickness tear measuring 1.2 cm in anterior-posterior dimension, mild tendon "
+    "retraction is noted, no significant muscle atrophy."
+)
+
+# 1. The worklist had a CT chest open. The header used to win outright, so an
+#    MRI shoulder was filed in the CT format, labelled "MRI Chest", and no MR
+#    format appeared among the candidates for the doctor to correct it to.
+conflicted = context.detect(SHOULDER, {"modality": "CT", "body_part": "CHEST"})
+check("a dictated modality beats a contradicting scan header",
+      conflicted.modality == "MR", str(conflicted.modality))
+check("and takes the body part with it",
+      (conflicted.body_part or "").lower() == "shoulder", str(conflicted.body_part))
+check("so the examination name is not a hybrid of the two",
+      conflicted.examination == "MRI Shoulder", conflicted.examination)
+check("the conflict is still raised, not resolved silently",
+      conflicted.needs_confirmation, "a conflict must always reach the doctor")
+check("and the reason names both sides and what to do",
+      "CT" in (conflicted.reason or "") and "MRI" in (conflicted.reason or "")
+      and "patient" in (conflicted.reason or "").lower(), str(conflicted.reason))
+check("an MR format is now among the candidates",
+      any(c.template_id.startswith("MR") for c in conflicted.candidates[:3]),
+      str([c.template_id for c in conflicted.candidates[:3]]))
+
+# A header that says nothing about the modality is not a conflict, and a
+# header that agrees still supplies everything it used to.
+agreeing = context.detect("HRCT chest shows tree in bud nodules.",
+                          {"modality": "CT", "body_part": "CHEST"})
+check("an agreeing header is untouched",
+      agreeing.modality == "CT" and not agreeing.reason, str(agreeing.reason))
+
+# Saying the format out loud outranks both: it is an instruction about filing
+# this report, not an observation about the images.
+forced = context.detect(SHOULDER, {"modality": "CT", "body_part": "CHEST"},
+                        forced_modality="CT")
+check("a format asked for out loud still wins",
+      forced.modality == "CT", str(forced.modality))
+
+# 2. T1 and T2 are the two commonest MRI sequences and the first two thoracic
+#    vertebrae. Every MRI report names its sequences, so reading them as levels
+#    warned on every one of them that the report had dropped T1 and T2.
+levels = validate._levels
+numbers = validate._numbers
+
+check("sequences listed in a technique line are not vertebrae",
+      levels("Sequences include T1, T2 and PD fat saturated images in axial, "
+             "sagittal and coronal planes.") == {},
+      str(levels("Sequences include T1, T2 and PD fat saturated images.")))
+check("nor are their digits loose numbers",
+      numbers("Sequences include T1, T2 and PD fat saturated images.") == {},
+      str(numbers("Sequences include T1, T2 and PD fat saturated images.")))
+check("a real level in the same sentence as a sequence survives",
+      dict(levels("T2 weighted images show a disc bulge at T11-T12.")) ==
+      {"T11": 1, "T12": 1},
+      str(dict(levels("T2 weighted images show a disc bulge at T11-T12."))))
+check("T1-T2 as a range is a range, whatever else the sentence says",
+      set(levels("Disc bulge at T1-T2 with cord compression on T2 weighted images.")) ==
+      {"T1", "T2"},
+      str(dict(levels("Disc bulge at T1-T2 on T2 weighted images."))))
+check("levels above T2 are untouched",
+      dict(levels("There is a lesion in T3 and another at L4-L5.")) ==
+      {"T3": 1, "L4": 1, "L5": 1},
+      str(dict(levels("There is a lesion in T3 and another at L4-L5."))))
+check("D and T still name the same vertebra",
+      dict(levels("Wedge compression of D12 vertebral body.")) == {"T12": 1},
+      str(dict(levels("Wedge compression of D12."))))
+check("a measurement beside a level is still a number",
+      dict(numbers("Lesion measuring 1.2 cm at T7.")) == {"1.2": 1},
+      str(dict(numbers("Lesion measuring 1.2 cm at T7."))))
+check("the guard still catches a level the doctor did not dictate",
+      [f for f in validate.validate("Lesion at T3.", {"findings": "Lesion at T4."}).findings
+       if f.check == "vertebral_levels"])
+
+# 3. Told to describe the technique, the model added "Slice thickness was not
+#    specified" -- commentary on the dictation, which reads in a filed report
+#    as the radiologist having noted the omission. It is not deleted, because
+#    the section has real content in it; it is flagged.
+commentary = validate.validate(
+    "Multi-planar MRI of the right shoulder was performed without contrast.",
+    {"technique": "Multi-planar MRI of the right shoulder was performed without "
+                  "contrast. Slice thickness was not specified."})
+flagged = [f for f in commentary.findings if f.check == "commentary"]
+check("commentary among real sentences is flagged", flagged,
+      str([str(f) for f in commentary.findings]))
+check("and quoted back so the doctor can find it",
+      flagged and "Slice thickness" in flagged[0].detail, str(flagged))
+check("it is a warning, not a block",
+      flagged and flagged[0].severity == "warning", str(flagged))
+check("a technique the doctor actually dictated raises nothing",
+      not [f for f in validate.validate(
+          "The patient could not be positioned prone.",
+          {"technique": "The patient could not be positioned prone."}).findings
+          if f.check == "commentary"])
+
+
+# --------------------------------------------------------------------------
+# Style examples for the authored formats
+#
+# The seven formats the department actually uses were getting no example at
+# all: exemplars are filed under the mined template ids, and an authored
+# format's id matches none of them. Giving them the detected examination's
+# examples turned out to need two more things -- a guard that catches a
+# verbatim copy, and an example shown as wording rather than as a report.
+# --------------------------------------------------------------------------
+
+NL = chr(10)
+
+from radiology.report_builder import (  # noqa: E402
+    _drop_exemplar_leakage, _style_sample)
+
+# The authored formats can borrow the mined examination's examples only
+# because they agree on section ids. If that ever stops being true the
+# examples silently render empty, so it is asserted rather than assumed.
+_authored = registry.authored_for("MR")
+_mined = registry.get("MR_SHOULDER")
+if _authored and _mined:
+    check("an authored format shares its section ids with the mined one",
+          {x["id"] for x in _authored["sections"]} <= {x["id"] for x in _mined["sections"]}
+          or {x["id"] for x in _mined["sections"]} <= {x["id"] for x in _authored["sections"]},
+          f"{[x['id'] for x in _authored['sections']]} vs {[x['id'] for x in _mined['sections']]}")
+
+# The copy that got through. Same examination, so it shares the vocabulary of
+# the doctor's own technique line -- planes, sequences, "performed" -- and
+# scored 0.55 against the transcript as a whole, above the 0.5 the old test
+# needed. Against the sentences actually dictated it scores 0.33.
+DICTATED = ("Multi-planar, multi-sequence MRI of the right shoulder was performed "
+            "without intravenous contrast. Sequences include T1, T2 and PD fat "
+            "saturated images in axial, sagittal and coronal planes.")
+EXAMPLE = ("TECHNIQUE:" + NL +
+           "Multiplanar multiecho MRI of right shoulder has been performed using on "
+           "PD images - axial , sag and coronal , gradient axial , T1W sag sequences.")
+COPIED = ("Multiplanar multiecho MRI of right shoulder has been performed using on "
+          "PD images - axial , sag and coronal , gradient axial , T1W sag sequences.")
+
+check("a verbatim copy of the example is dropped",
+      not _drop_exemplar_leakage({"technique": COPIED}, EXAMPLE, DICTATED)["technique"].strip(),
+      repr(_drop_exemplar_leakage({"technique": COPIED}, EXAMPLE, DICTATED)["technique"]))
+check("the doctor's own technique survives the same guard",
+      _drop_exemplar_leakage({"technique": DICTATED}, EXAMPLE, DICTATED)["technique"].strip(),
+      "a dictated sentence must never be removed")
+
+# The case the narrow rule has to protect: a doctor whose own words happen to
+# match the department's standard sentence almost exactly. Close to the
+# example, but equally close to what was said, so it stays.
+SAID_STANDARD = "The glenohumeral joint is normally maintained. The glenoid labrum are intact."
+check("wording the doctor actually used is kept even when it matches the example",
+      _drop_exemplar_leakage({"findings": SAID_STANDARD},
+                             "FINDINGS:" + NL + SAID_STANDARD,
+                             SAID_STANDARD)["findings"].strip() == SAID_STANDARD)
+
+# The example is shown as sentences, not as a filled-in report. Shown as a
+# report, a 3B model reproduced its layout: the history went under FINDINGS,
+# the findings under IMPRESSION, and the two sections the example left thin
+# came back empty.
+SAMPLE_SOURCE = {"sections": {
+    "clinical_profile": "c/o pain in left shoulder",
+    "technique": "Multiplanar multiecho MRI of right shoulder has been performed.",
+    "findings": "Mild thickening of the supraspinatus tendon near its insertion.",
+    "impression": "Tendinosis with low grade partial tear.",
+}}
+sample = _style_sample(SAMPLE_SOURCE, {"name": "MR Format", "sections": []})
+check("the style sample carries no section headings",
+      "CLINICAL PROFILE" not in sample.upper() and "FINDINGS:" not in sample.upper(),
+      repr(sample))
+check("it carries the findings wording",
+      "supraspinatus tendon" in sample, repr(sample))
+check("and the impression wording",
+      "low grade partial tear" in sample, repr(sample))
+check("it leaves out the example's clinical profile",
+      "left shoulder" not in sample, repr(sample))
+check("and its technique, which is the line most often copied whole",
+      "Multiplanar multiecho" not in sample, repr(sample))
+check("no example at all is an empty sample, not a crash",
+      _style_sample(None, {"name": "MR Format", "sections": []}) == "")
+
+
 if __name__ == "__main__":
     failures = [r for r in _results if not r[0]]
     for ok, name, detail in _results:

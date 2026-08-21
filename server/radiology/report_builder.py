@@ -55,6 +55,8 @@ from llm_provider import LLMUnavailable, get_provider  # noqa: E402
 from . import registry, scaffold, validate  # noqa: E402
 from .parse import SECTION_TITLES, render_sections  # noqa: E402
 
+NL = chr(10)
+
 log = logging.getLogger(__name__)
 
 ReportUnavailable = LLMUnavailable
@@ -125,6 +127,50 @@ def _render_exemplar(exemplar: dict | None, template: dict) -> str:
     return "\n\n".join(parts)[:EXEMPLAR_CHARS]
 
 
+def _style_sample(exemplar: dict | None, template: dict) -> str:
+    """The example's findings and impression as prose, with no headings.
+
+    `_render_exemplar` lays the example out as a report -- CLINICAL PROFILE,
+    TECHNIQUE, FINDINGS, IMPRESSION -- which is right for the mined templates,
+    whose prompts were built and measured alongside it.
+
+    On an authored format with a 3B model it backfires, and measurably: shown
+    a shoulder MRI report laid out that way, the model reproduced the layout
+    rather than the wording. The dictated history went under FINDINGS, the
+    findings went under IMPRESSION, and Clinical Profile and Technique came
+    back empty -- because the example's clinical profile was one short line
+    and its technique was a single sentence, so the model matched the shape it
+    could see instead of answering the question it was asked.
+
+    Without the headings there is no shape to copy, and what is left is the
+    thing the example is actually for: how this department words a finding.
+    Clinical profile and technique are dropped as well -- they are the most
+    boilerplate-like text in a report and therefore the most tempting to lift
+    whole, and they are the two sections where lifting is most harmful,
+    because they assert facts about this patient and this scan.
+    """
+    if not exemplar:
+        return ""
+    parts = []
+    for key in ("findings", "impression", "findings_and_impression"):
+        text = (exemplar.get("sections", {}).get(key) or "").strip()
+        if text:
+            parts.append(text)
+    return (NL + NL).join(parts)[:EXEMPLAR_CHARS]
+
+
+def _style_block(sample: str, template: dict) -> str:
+    if not sample:
+        return ""
+    return (
+        f"{NL}{NL}HOW THIS DEPARTMENT WORDS A {template['name'].upper()} REPORT."
+        f"{NL}These sentences are from a different patient. Copy the phrasing and the "
+        f"level of detail. Do NOT copy any finding, and do NOT copy which section "
+        f"anything went in -- decide that from what this radiologist dictated:"
+        f"{NL}-----{NL}{sample}{NL}-----"
+    )
+
+
 def _exemplar_block(exemplar: str, template: dict) -> str:
     if not exemplar:
         return ""
@@ -137,7 +183,7 @@ def _exemplar_block(exemplar: str, template: dict) -> str:
 
 
 def _user_prompt(template: dict, transcript: str, detection: dict | None,
-                 exemplar: str = "") -> str:
+                 exemplar: str = "", style: str = "") -> str:
     sections = "\n".join(
         f'  "{s["id"]}": {_section_guidance(s["id"], template)}'
         for s in template["sections"]
@@ -158,7 +204,7 @@ def _user_prompt(template: dict, transcript: str, detection: dict | None,
     return (
         f"{header}\n\n"
         f"WHAT THE RADIOLOGIST DICTATED:\n-----\n{transcript.strip()}\n-----"
-        f"{_exemplar_block(exemplar, template)}"
+        f"{_style_block(style, template) if style else _exemplar_block(exemplar, template)}"
         f"{labels}\n\n"
         f"Sort the dictation into these sections and return JSON with exactly these keys:\n"
         f"{sections}\n\n"
@@ -191,8 +237,21 @@ def _section_guidance(section_id: str, template: dict) -> str:
 
 _DEFAULT_GUIDANCE = {
         "clinical_profile": "the clinical history or complaint, only if the radiologist gave one",
-        "technique": ("how the study was performed, only if the radiologist described it -- "
-                      "otherwise empty string"),
+        # Described rather than merely permitted. "only if the radiologist
+        # described it -- otherwise empty string" put the emphasis on the
+        # omission, and a 3B model reading it alongside a system prompt that
+        # says an empty section is CORRECT returned "" for a dictation whose
+        # third and fourth sentences were "Multi-planar, multi-sequence MRI of
+        # the right shoulder was performed without intravenous contrast" and
+        # "Sequences include T1, T2 and PD fat saturated images in axial,
+        # sagittal and coronal planes". Naming the vocabulary -- planes,
+        # sequences, phases, contrast -- is what makes those sentences
+        # findable; the test for emptiness comes last rather than first.
+        "technique": ("how the scan was taken, in the radiologist's own words: the planes "
+                      "imaged, the sequences or phases used, and whether contrast was given. Every sentence describing how the study was "
+                      "performed belongs here rather than in findings, which is for what "
+                      "the scan showed. Empty string only if they said nothing at all "
+                      "about how it was done"),
         "findings": "what the radiologist observed on the scan, in their own words",
         "impression": ("the radiologist's conclusion, only if they stated one. Include their "
                        "own advice sentence here if they gave one"),
@@ -228,14 +287,9 @@ _SENTENCE = re.compile(r"[^.;\n]+")
 # dictation rather than about the patient, and a sentence like that under
 # IMPRESSION is worse than a blank one: it is text where a doctor expects a
 # finding, and it survives a skim.
-_META = re.compile(
-    r"(?:radiologist|doctor|dictation|transcript|report)\s+(?:did\s+not|does\s+not|didn't|doesn't)"
-    r"|not\s+(?:provided|dictated|mentioned|stated|specified|described|available)"
-    r"|no\s+(?:impression|findings?|technique|clinical\s+history|information)\s+"
-    r"(?:was|were|is|are)\s+(?:given|provided|dictated|mentioned|stated)"
-    r"|^\s*(?:n/?a|none|nil|empty)\s*$",
-    re.I,
-)
+# Defined in validate.py, which also flags one of these arriving among real
+# sentences rather than instead of them.
+_META = validate.COMMENTARY
 
 
 def _strip_echoed_headings(sections: dict[str, str], template: dict) -> dict[str, str]:
@@ -413,6 +467,29 @@ def _examination_line(study: dict | None) -> str:
     return " ".join(p for p in parts if p).strip()
 
 
+def patient_header(study: dict | None) -> str:
+    """The block that identifies whose report this is.
+
+    Every report carries it and no format has to ask for it. The seven
+    authored formats begin at Clinical Profile, which is right for what a
+    radiologist dictates and leaves the report itself anonymous -- findings
+    and an impression, with nothing on the page saying which patient they
+    belong to. A report that cannot be matched to a patient is not a report.
+
+    It is copied out of the scan header, so it is not editable and not run
+    past the guards: there is no dictation for it to be traceable to, and the
+    failure it exists to prevent -- a report filed against the wrong patient
+    -- is not one that retyping a name would catch.
+    """
+    if not study:
+        return ""
+    lines = [_patient_header(study)]
+    examination = _examination_line(study)
+    if examination:
+        lines.append(f"Examination: {examination}")
+    return NL.join(line for line in lines if line.strip())
+
+
 # Sections that describe the study rather than the patient's findings. They are
 # filled from the scan header because that is where the answer is -- asking the
 # radiologist to dictate their own patient's name is asking them to read it off
@@ -483,6 +560,7 @@ def _drop_exemplar_leakage(sections: dict[str, str], exemplar: str,
         return sections
 
     said = _words(transcript)
+    said_sentences = [x.strip() for x in _SENTENCE.findall(transcript) if x.strip()]
     cleaned = {}
     for section, text in sections.items():
         if not text or not text.strip():
@@ -494,15 +572,42 @@ def _drop_exemplar_leakage(sections: dict[str, str], exemplar: str,
             if not sentence:
                 continue
             words = _words(sentence)
-            if words and len(words & said) / len(words) < 0.5:
-                borrowed = any(
-                    len(words & _words(candidate)) / len(words) > 0.7
-                    for candidate in exemplar_sentences
-                )
-                if borrowed:
-                    log.warning("dropped a sentence copied from the example report "
-                                "(%s): %r", section, sentence[:70])
-                    continue
+            if not words:
+                kept.append(sentence)
+                continue
+
+            borrowed_from = max(
+                (len(words & _words(candidate)) / len(words)
+                 for candidate in exemplar_sentences), default=0.0)
+
+            # The original test: the dictation as a whole does not support the
+            # sentence, and the example closely does.
+            unsupported = len(words & said) / len(words) < 0.5
+            if unsupported and borrowed_from > 0.7:
+                log.warning("dropped a sentence copied from the example report "
+                            "(%s): %r", section, sentence[:70])
+                continue
+
+            # And the one it missed. On the same examination the example and
+            # the dictation share vocabulary by definition -- both describe an
+            # MRI shoulder, its planes and its sequences -- so a technique line
+            # lifted whole out of another patient's report scored 0.55 against
+            # the dictation and was kept, asserting that patient's scan
+            # parameters as this one's.
+            #
+            # Word overlap with the *whole* transcript is the wrong comparison
+            # there. Against individual dictated sentences it is decisive: the
+            # copied line matched the example at 1.00 and the closest thing the
+            # doctor actually said at 0.36.
+            closest_said = max(
+                (len(words & _words(candidate)) / len(words)
+                 for candidate in said_sentences), default=0.0)
+            if borrowed_from >= 0.85 and closest_said < 0.7:
+                log.warning("dropped a near-verbatim copy of the example (%s), "
+                            "%.2f example vs %.2f dictated: %r",
+                            section, borrowed_from, closest_said, sentence[:70])
+                continue
+
             kept.append(sentence)
         cleaned[section] = " ".join(kept).strip()
     return cleaned
@@ -586,7 +691,25 @@ def build_report(transcript: str, template: dict, detection: dict | None = None,
     provider = get_provider()
     schema = _schema(template)
 
-    matches = registry.find_exemplars(transcript, template["template_id"], limit=5)
+    # Exemplars are filed under the mined template ids -- MR_SHOULDER,
+    # CT_CHEST -- because that is what they were mined against. An authored
+    # format's id is MR_AUTHORED, which matches none of them, so the seven
+    # formats the department actually uses were the only ones getting no
+    # example at all: 605 filed reports in the library and every authored
+    # report written with none of them in front of the model. It is why the
+    # impression wording drifted from one run to the next.
+    #
+    # The examination is the same either way. Detection has already named the
+    # mined template for this study, so that is what the examples are drawn
+    # from, while the sections and their order stay the authored format's.
+    exemplar_key = template["template_id"]
+    if template.get("authored") and (detection or {}).get("template_id"):
+        exemplar_key = detection["template_id"]
+
+    matches = registry.find_exemplars(transcript, exemplar_key, limit=5)
+    if template.get("authored"):
+        log.info("style examples for %s taken from %s (%d found)",
+                 template["template_id"], exemplar_key, len(matches))
     chosen = None
     if exemplar_source:
         chosen = next((e for e in registry.exemplars()
@@ -597,8 +720,12 @@ def build_report(transcript: str, template: dict, detection: dict | None = None,
         chosen = matches[0] if matches else None
 
     exemplar = _render_exemplar(chosen, template)
+    # An authored format is shown wording; a mined one is shown a report. See
+    # `_style_sample` for why the difference is not cosmetic.
+    style = _style_sample(chosen, template) if template.get("authored") else ""
     raw = provider.complete(
-        _SYSTEM, _user_prompt(template, transcript, detection, exemplar), schema=schema
+        _SYSTEM, _user_prompt(template, transcript, detection, exemplar, style),
+        schema=schema,
     )
     data = _extract_json(raw)
 

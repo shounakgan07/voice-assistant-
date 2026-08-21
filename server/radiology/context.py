@@ -227,14 +227,40 @@ def detect(transcript: str, dicom: dict | None = None,
         if modality is None and dicom_modality:
             modality, source = dicom_modality, "dicom"
 
-    # The dictation fills gaps the DICOM header left rather than overriding it.
-    # A header that says CT and a doctor who says "ultrasound" is a genuine
-    # conflict, and it is reported below rather than resolved silently.
+    # The dictation fills gaps the DICOM header left. Where the two disagree
+    # outright, the dictation wins and the disagreement is reported.
+    #
+    # It used to only be reported. A worklist open on a CT chest and a doctor
+    # dictating "MRI of the right shoulder" produced the string "MRI Chest",
+    # a report built in the CT format, and not one MR format among the
+    # candidates offered -- so the doctor could not even correct it from the
+    # dropdown. Every sentence about technique was dropped on the way, because
+    # a CT template has nowhere to put "T1, T2 and PD fat saturated images".
+    #
+    # The header describes the study the worklist has open. The dictation
+    # describes the images the radiologist is looking at. When those are not
+    # the same study, the words are the ones about this report -- so the header
+    # is set aside, along with the body part and contrast that came with it,
+    # and the examination is worked out from the dictation as it would be with
+    # no header at all.
+    #
+    # It stays flagged. A conflict almost always means the wrong patient is
+    # selected, which is a worse error than a wrong format and is the one the
+    # doctor has to resolve; `needs_confirmation` is set from `conflict` below
+    # and the patient block above the report carries the name.
     t_modality, t_body, t_contrast, t_evidence = _from_text(transcript)
     conflict = None
     if t_modality and modality and t_modality != modality:
         conflict = (f"DICOM says {taxonomy.MODALITY_NAMES.get(modality, modality)} but the "
-                    f"dictation says {taxonomy.MODALITY_NAMES.get(t_modality, t_modality)}")
+                    f"dictation says {taxonomy.MODALITY_NAMES.get(t_modality, t_modality)}"
+                    f" -- check the right patient is selected")
+        if source != "requested":
+            # Not when the doctor named the format out loud: that is an
+            # instruction about how to file this report, and it outranks both.
+            modality, source = t_modality, "dictation"
+            body_part, contrast = t_body, t_contrast
+            evidence = [e for e in evidence if not e.startswith("DICOM")]
+
     if modality is None and t_modality:
         modality, source = t_modality, "dictation"
         evidence += t_evidence
@@ -243,6 +269,9 @@ def detect(transcript: str, dicom: dict | None = None,
         if source == "none":
             source = "dictation"
         evidence += [e for e in t_evidence if "dictated" in e]
+    if source == "dictation":
+        # Deduplicated at the end of detect(), so adding these twice is safe.
+        evidence += t_evidence
     contrast = contrast or t_contrast
 
     # Nothing named the examination. Ask the archive instead: a dictation that

@@ -46,6 +46,10 @@ class Draft:
     spoken: str | None = None
     spoken_language: str | None = None
     study: dict = field(default_factory=dict)
+    # Who this report is about, straight from the scan header. Rendered above
+    # the first section and written into every saved file, and never editable:
+    # it is the record, not something that was dictated.
+    header: str = ""
     detection: dict = field(default_factory=dict)
     template_id: str | None = None
     template_name: str | None = None
@@ -103,8 +107,16 @@ class Draft:
         return [r for r in reasons if not (r in seen or seen.add(r))]
 
     def text(self) -> str:
-        """The report as the department lays it out, ready for insertion."""
-        return format_report(self.sections, self.section_order, self.section_titles)
+        """The report as the department lays it out, ready for insertion.
+
+        The patient block goes on top, because this string is a whole report
+        and a report without a patient on it is not one.
+        """
+        body = format_report(self.sections, self.section_order, self.section_titles)
+        head = (self.header or "").strip()
+        if not body.strip():
+            return body
+        return f"{head}{chr(10)}{chr(10)}{body}" if head else body
 
     def as_dict(self) -> dict:
         return {
@@ -123,6 +135,10 @@ class Draft:
             "section_titles": self.section_titles,
             "detection": self.detection,
             "study": self.study,
+            "header": self.header,
+            # Saved so a draft reopened from history can still answer "did I
+            # say that?" -- without it the trace offsets point into nothing.
+            "transcript": self.transcript,
             "validation": self.validation,
             "flagged_sections": self.flagged_sections,
             "missing_required": self.missing_required,
@@ -242,6 +258,7 @@ def generate(transcript: str, study: dict | None = None,
         spoken=spoken,
         spoken_language=spoken_language,
         study=study,
+        header=report_builder.patient_header(study),
         detection=detection_dict,
         template_id=built["template_id"],
         template_name=built["template_name"],
