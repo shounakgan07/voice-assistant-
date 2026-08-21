@@ -32,16 +32,33 @@ def register_cuda_libraries() -> list[str]:
     if sys.platform != "win32":
         return []
 
+    added: list[str] = []
+
+    # Frozen build. `nvidia` is a namespace package with no code of its own, so
+    # it does not survive freezing and there is no __path__ to walk -- the
+    # spec flattens the DLLs beside the exe instead, and this is where they
+    # are. PyInstaller already puts this directory on the search path; the
+    # PATH entry is added as well because CTranslate2 loads some of these
+    # through paths that do not consult the add_dll_directory list.
+    if getattr(sys, "frozen", False):
+        bundle = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+        try:
+            os.add_dll_directory(str(bundle))
+            os.environ["PATH"] = f"{bundle}{os.pathsep}{os.environ.get('PATH', '')}"
+            added.append(str(bundle))
+        except OSError:
+            pass
+        return added
+
     try:
         import nvidia
     except ImportError:
-        return []
+        return added
 
     # `nvidia` is a namespace package: the wheels ship no __init__.py so each
     # library lands in a shared namespace and __file__ is None. Its __path__
     # holds the real directories, and there can be more than one.
     roots = [Path(p) for p in getattr(nvidia, "__path__", [])]
-    added: list[str] = []
 
     for root in roots:
         for lib_dir in sorted(root.glob("*/bin")):

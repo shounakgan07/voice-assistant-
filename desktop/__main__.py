@@ -20,7 +20,59 @@ import os
 import sys
 from pathlib import Path
 
-LOG_DIR = Path(os.getenv("LOCALAPPDATA", Path.home())) / "VGVox"
+# The Microsoft Store build of Python runs inside an MSIX package, and Windows
+# redirects everything it writes under %LOCALAPPDATA% into that package's own
+# LocalCache -- silently, at the filesystem layer, where Python cannot see it.
+# The app then writes a path it can name and the file appears somewhere else,
+# so the README's advice ("read %LOCALAPPDATA%\VGVox\desktop.log when the
+# hotkey does nothing") points at a path that does not exist, and a tool that
+# started and logged looks exactly like one that never started at all.
+#
+# So the redirect is done here instead of by Windows: same file, same place,
+# and now a path the app can print and a person can open.
+def _package_family() -> str | None:
+    """This process's MSIX package family name, or None if it is not packaged.
+
+    Asked of Windows rather than parsed out of sys.base_prefix. The directory
+    under WindowsApps carries the *full* name --
+    ...Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0 -- and the redirect target is
+    keyed on the *family* name, ...Python.3.12_qbz5n2kfra8p0. Reconstructing
+    one from the other means splitting on underscores and hoping, and the
+    version in the middle changes with every Python update.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    APPMODEL_ERROR_NO_PACKAGE = 15700
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        length = wintypes.UINT(0)
+        rc = kernel32.GetCurrentPackageFamilyName(ctypes.byref(length), None)
+        if rc == APPMODEL_ERROR_NO_PACKAGE or length.value == 0:
+            return None
+        buffer = ctypes.create_unicode_buffer(length.value)
+        if kernel32.GetCurrentPackageFamilyName(ctypes.byref(length), buffer) != 0:
+            return None
+        return buffer.value or None
+    except (AttributeError, OSError):
+        # Pre-Windows-8 has no such export. Nothing there is packaged either.
+        return None
+
+
+def _log_dir() -> Path:
+    base = Path(os.getenv("LOCALAPPDATA", Path.home()))
+    family = _package_family()
+    if not family:
+        return base / "VGVox"
+
+    redirected = base / "Packages" / family / "LocalCache" / "Local"
+    # Only if it is really there. Being wrong about the log's location is the
+    # exact failure this is meant to remove, so an unrecognised layout falls
+    # back to the plain path rather than inventing a new one.
+    return (redirected / "VGVox") if redirected.is_dir() else (base / "VGVox")
+
+
+LOG_DIR = _log_dir()
 
 
 def _say(message: str) -> None:
@@ -98,6 +150,7 @@ def main() -> int:
 
             from . import pipeline
 
+            _say(f"log          : {LOG_DIR / 'desktop.log'}")
             _say(f"hotkey       : {app.hotkey.label()}")
             _say(f"mode         : {app.mode}{' (report mode active)' if app._radiology_wanted() else ''}")
             _say(f"review       : {app.review_mode}")
@@ -129,6 +182,7 @@ def main() -> int:
 
         _say(f"VG Vox running. Press {app.hotkey.label()} to dictate; "
              "right-click the tray icon to quit.")
+        _say(f"Log: {LOG_DIR / 'desktop.log'}")
         if log_path:
             logging.getLogger("desktop").info("started; logging to %s", log_path)
         app.run()

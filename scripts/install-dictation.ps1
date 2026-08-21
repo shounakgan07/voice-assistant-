@@ -32,18 +32,33 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
+$icon = Join-Path $root 'packaging\vgvox.ico'
+$desktop = [Environment]::GetFolderPath('Desktop')
 $pythonw = Join-Path $root 'server\venv\Scripts\pythonw.exe'
+$python = Join-Path $root 'server\venv\Scripts\python.exe'
 $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
 
-$name = 'VG Vox (tray).lnk'
-$targets = @((Join-Path $startMenu $name), (Join-Path $startup $name))
+# Desktop as well as Start Menu, because this is an application with a window
+# now rather than only a tray icon: it is opened on purpose, not merely left
+# running, and something opened on purpose belongs where it can be found.
+$name = 'VG Vox.lnk'
+$targets = @(
+    (Join-Path $desktop $name),
+    (Join-Path $startMenu $name),
+    (Join-Path $startup $name)   # last, so -NoStartup can drop it
+)
 
-# Shortcuts written before the app was renamed to VG Vox. They point at the same
+# Shortcuts written under earlier names -- before the rename to VG Vox, and
+# before there was a window to call it anything but a tray. They point at the same
 # entry point, so leaving one behind means two copies launch at login -- the
 # second refuses, but only after both have spent seconds loading a model.
-$legacy = 'Clinical Dictation (tray).lnk'
-$legacyTargets = @((Join-Path $startMenu $legacy), (Join-Path $startup $legacy))
+$legacyNames = @('VG Vox (tray).lnk', 'Clinical Dictation (tray).lnk')
+$legacyTargets = foreach ($legacy in $legacyNames) {
+    Join-Path $desktop $legacy
+    Join-Path $startMenu $legacy
+    Join-Path $startup $legacy
+}
 
 if ($Remove) {
     $found = $false
@@ -76,7 +91,14 @@ else {
     }
 
     # Fail here rather than at login with a tray icon that never appears.
-    & $pythonw -c "import sounddevice" 2>$null
+    #
+    # Asked of python.exe even though the shortcut launches pythonw.exe. They
+    # share a venv and therefore an answer, and only one of them can give it:
+    # pythonw is a GUI-subsystem binary, so PowerShell does not wait for it and
+    # never sets $LASTEXITCODE. The test then read $null -ne 0, which is true,
+    # so this check reported a missing sounddevice on every machine including
+    # the ones that had it -- and the installer could not be run at all.
+    & $python -c "import sounddevice" 2>$null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "sounddevice is not installed in the venv." -ForegroundColor Red
         Write-Host "Run: server\venv\Scripts\pip install -r desktop\requirements.txt"
@@ -88,7 +110,7 @@ else {
     $workdir = $root
 }
 
-$wanted = if ($NoStartup) { @($targets[0]) } else { $targets }
+$wanted = if ($NoStartup) { $targets[0..1] } else { $targets }
 
 foreach ($path in $legacyTargets) {
     if (Test-Path $path) { Remove-Item $path; Write-Host "Removed pre-rename shortcut $path" -ForegroundColor Yellow }
@@ -100,12 +122,22 @@ foreach ($path in $wanted) {
     $link.TargetPath = $target
     $link.Arguments = $arguments
     $link.WorkingDirectory = $workdir
-    $link.Description = 'VG Vox - system-wide dictation, Ctrl+Win'
+    $link.Description = 'VG Vox - radiology dictation and reporting, Ctrl+Win'
+    # Set every time, not only when there is something to set. CreateShortcut
+    # opens the existing .lnk if there is one, so a property left alone keeps
+    # whatever the last install put there -- which is how a shortcut pointing
+    # at the packaged exe ended up still drawing its icon out of the source
+    # tree, and would have shown a blank square on a machine that had the exe
+    # and not the repo.
+    if ($Exe) { $link.IconLocation = "$target,0" }      # the exe carries it
+    elseif (Test-Path $icon) { $link.IconLocation = $icon }
+    else { $link.IconLocation = "$target,0" }
     $link.Save()
     Write-Host "Installed $path" -ForegroundColor Green
 }
 
 Write-Host ""
+Write-Host "VG Vox is on the Desktop and in the Start menu." -ForegroundColor Cyan
 Write-Host "Press Ctrl+Win anywhere in Windows to dictate; press it again to insert." -ForegroundColor Cyan
 if (-not $NoStartup) { Write-Host "It will start automatically at your next login." }
 Write-Host "Log: $env:LOCALAPPDATA\VGVox\desktop.log"
