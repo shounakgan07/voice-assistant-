@@ -48,7 +48,7 @@ TEMPLATED = "#8a6d1f"
 NL = "\n"
 
 
-def assemble(section_order, section_titles, sections) -> str:
+def assemble(section_order, section_titles, sections, header: str = "") -> str:
     """Render edited sections into the department's layout.
 
     Module level rather than a closure so it can be tested without opening a
@@ -59,6 +59,15 @@ def assemble(section_order, section_titles, sections) -> str:
     doctor deleting the contents of a section is them saying it does not apply,
     and a report that reads "IMPRESSION:" with nothing under it says something
     different and worse.
+
+    `header` is the patient block, and goes above everything. It is passed in
+    rather than read off the draft so this stays a pure function of its
+    arguments -- the one string that leaves the tool as a clinical document is
+    worth being able to test without building an app around it.
+
+    A header with no sections under it returns nothing. A page carrying only a
+    patient's name reads as an empty report rather than as no report, and the
+    difference matters when it is sitting in a folder of real ones.
     """
     lines: list[str] = []
     for section_id in section_order:
@@ -68,7 +77,11 @@ def assemble(section_order, section_titles, sections) -> str:
         lines.append(f"{section_titles.get(section_id, section_id).upper()}:")
         lines.append(text)
         lines.append("")
-    return "\n".join(lines).strip()
+    body = NL.join(lines).strip()
+    if not body:
+        return ""
+    head = (header or "").strip()
+    return f"{head}{NL}{NL}{body}" if head else body
 
 
 def confirm(draft, regenerate=None, target_title: str = ""):
@@ -322,7 +335,7 @@ def confirm(draft, regenerate=None, target_title: str = ""):
     def collect() -> str:
         current = state["draft"]
         edited = {sid: box.get("1.0", "end-1c") for sid, box in boxes.items()}
-        return assemble(current.section_order, current.section_titles, edited)
+        return assemble(current.section_order, current.section_titles, edited, current.header)
 
     def insert(_event=None):
         state["text"] = collect()

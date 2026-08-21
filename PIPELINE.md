@@ -1,9 +1,12 @@
 # VG Vox — Pipeline
 
-**18 August 2026**
+**21 August 2026**
 
 How a spoken sentence becomes either inserted text or a filed radiology report.
-Everything runs on the machine; nothing is written to disk and nothing leaves it.
+
+Everything runs on this machine and nothing leaves it. The only thing written to
+disk is a report the doctor has finalised, which goes to `Documents\VGVox reports`
+as text beside its JSON -- a signed report that exists nowhere is not a feature.
 
 ---
 
@@ -257,6 +260,43 @@ pronoun.
 
 ---
 
+## Where you see it
+
+```
+   +--------------------------------------------------------------------+
+   |  VG Vox - Radiology Reporting                       [_] [#] [X]    |   <- own window,
+   +----------------+---------------------------------------------------+      own icon,
+   |  CASES     20  |  Anil Verma   60y M   TEST-003   CT CHEST         |      own taskbar
+   |                |  HRCT Chest              [CT Format v] [Confirm]  |      button
+   |  Rahul S.  MR  +---------------------------------------------------+
+   |  Priya D.  MR  |  ( ) Start dictation  ~~~~~~~~~~~~~~~~~   00:00   |
+   | >Anil V.   CT< |  Idle - press Ctrl+Win anywhere           ready   |
+   |  Sunita P. CT  +---------------------------------------------------+
+   |  Vikram R. CR  |  Draft report        [VG Vox]  [Undo]  [Redo]     |
+   |  Kavita N. DX  |                                                   |
+   |  Meena K.  MG  |   CLINICAL HISTORY   ......................  [VG] |
+   |  Suresh Y. US  |   TECHNIQUE          ......................  [VG] |
+   |  Deepak C. XA  |   FINDINGS           ......................  [VG] |
+   |  Anjali P. MR  |   IMPRESSION         ......................  [VG] |
+   |                |                                                   |
+   |                |  [Insert into application] [Save draft] [Finalise]|
+   +----------------+---------------------------------------------------+
+```
+
+One window. The report is generated into it, edited in it, and finalised from
+it -- there is no second window and no external document in the path.
+
+  appwindow.py     the frame: WebView2, fitted to the screen's work area
+  webui.py         serves the page and its API to 127.0.0.1 only
+  webui/index.html the page: polls /api/state ten times a second
+  dashboard.py     the tkinter fallback, for a machine with no WebView2
+
+Closing the window hides it. The hook, the tray icon and the loaded models stay
+where they are, because the hotkey has to keep working while the doctor is
+looking at the scan rather than at this.
+
+---
+
 ## Current configuration
 
 ```
@@ -265,7 +305,9 @@ pronoun.
   Report model   Qwen2.5-3B Q4_K_M, CPU           2.0 GB
   Model cache    D:\vgvox-models\huggingface
   Language       en, pinned -- no detection, no translation
-  Mode           trigger
+  Mode           auto        report when a study is open, text when not
+  Context        worklist    file\format\patient_data.docx, 20 patients
+  Dashboard      app         its own window; web and window are the fallbacks
 ```
 
 ---
@@ -273,15 +315,19 @@ pronoun.
 ## Tests
 
 ```
-  server/test_radiology.py       84   detection, guards, templates, scaffolding
+  server/test_radiology.py      119   detection, guards, templates, scaffolding
+  server/test_corrector.py       57   drug and dose correction
+  desktop/test_appwindow.py      48   the window fits the screen it opens on
   server/test_trigger.py         33   the spoken format request
-  server/test_corrector.py       47   drug and dose correction
+  desktop/test_layout.py         29   bullets and numbering, without losing a word
+  server/test_dicom.py           23   study headers, names, ages
   server/test_note_builder.py    20   SOAP note guards
   server/test_streaming.py       17   transcription streaming
-  desktop/test_report_mode.py    15   mode switching, assembled report
   desktop/test_translate.py      17   translate path (off by default)
+  desktop/test_report_mode.py    15   mode switching, assembled report
+  desktop/test_refine_guards.py  13   the four guards on the refiner
   desktop/test_keys.py                the hotkey chord
   desktop/test_guards.py              pipeline guards
                                 ----
-                                 233
+                                 391
 ```

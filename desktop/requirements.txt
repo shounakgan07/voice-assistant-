@@ -56,3 +56,13 @@ nvidia-cudnn-cu12; platform_machine != "arm64"
 # Without it, RADIOLOGY_CONTEXT=dicom: logs once and falls back to detecting
 # the examination from the dictation.
 pydicom>=3.0
+
+# The desktop window itself: one application window with its own icon and
+# taskbar button, rather than a tray icon plus a browser tab. It draws with
+# the WebView2 runtime that already ships with Windows 10/11, so the dashboard
+# is the same HTML either way -- this is a frame around it, not a rewrite.
+#
+# Optional. Without it, DESKTOP_DASHBOARD_KIND=app detects that there is no
+# backend and opens the page in the default browser instead, which is exactly
+# what the app did before there was a window.
+pywebview>=5.0

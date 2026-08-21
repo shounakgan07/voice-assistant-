@@ -41,6 +41,7 @@ class Recorder:
         self._peak = 0.0
         self._level = 0.0
         self._overflowed = False
+        self._paused = False
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -49,6 +50,7 @@ class Recorder:
             self._blocks = []
             self._peak = 0.0
             self._overflowed = False
+            self._paused = False
 
         self._stream = sd.InputStream(
             samplerate=SAMPLE_RATE,
@@ -82,11 +84,38 @@ class Recorder:
     def cancel(self) -> None:
         self.stop()
 
+    def pause(self) -> None:
+        """Stop collecting, without closing the device.
+
+        The stream stays open and its blocks are dropped on the floor. Closing
+        it would be tidier and is the wrong trade: re-opening takes a moment,
+        can pick a different device if the default changed while paused, and
+        loses the first fraction of a second of speech when it comes back --
+        which is where the doctor's first word is.
+
+        The audio spoken while paused is discarded rather than kept and
+        skipped. A pause means "do not record this", and the interruption a
+        radiologist pauses for is usually someone else in the room.
+        """
+        with self._lock:
+            self._paused = True
+        self._level = 0.0
+        log.info("recording paused at %.1fs", self.seconds)
+
+    def resume(self) -> None:
+        with self._lock:
+            self._paused = False
+        log.info("recording resumed at %.1fs", self.seconds)
+
     # -- state -------------------------------------------------------------
 
     @property
     def recording(self) -> bool:
         return self._stream is not None
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
 
     @property
     def seconds(self) -> float:
@@ -124,6 +153,12 @@ class Recorder:
 
         block = indata[:, 0].copy()
         with self._lock:
+            if self._paused:
+                # Dropped here rather than at the caller, so `seconds` and the
+                # meter both stop moving on their own and nothing downstream
+                # has to know that pausing exists.
+                self._level = 0.0
+                return
             self._blocks.append(block)
             total = sum(len(b) for b in self._blocks)
         peak = float(np.abs(block).max()) if block.size else 0.0

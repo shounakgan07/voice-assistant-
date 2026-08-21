@@ -104,6 +104,52 @@ check("paragraphs inside a section are preserved",
       multiline == "FINDINGS:\nFirst line.\nSecond line.", repr(multiline))
 
 
+NL = chr(10)   # spelled out: these tests compare exact report text
+
+# --- the patient block -----------------------------------------------------
+#
+# The report used to be anonymous: findings and an impression, with nothing
+# saying which patient they belonged to. Every path that produces report text
+# now puts the scan header on top, and the one case that must NOT is a report
+# with no content -- a page carrying only a patient's name reads as an empty
+# report rather than as no report, which is the wrong thing to find in a
+# folder of real ones.
+
+HEADER = ("Anil Verma (60 years / Male)" + NL
+          + "Patient ID: TEST-003" + NL
+          + "Referring Physician: Dr. N. Joshi" + NL
+          + "Study Date: 2026-08-19" + NL
+          + "Examination: HRCT Chest")
+
+titled = assemble(ORDER, TITLES, {"findings": "Tree in bud opacities."}, HEADER)
+check("the patient block is at the very top",
+      titled.startswith("Anil Verma (60 years / Male)"), titled)
+check("every line of it survives",
+      all(line in titled for line in HEADER.split(NL)), titled)
+check("the findings still follow it",
+      titled.index("Patient ID: TEST-003") < titled.index("FINDINGS:"), titled)
+check("the block is separated from the report by a blank line",
+      "Examination: HRCT Chest" + NL + NL + "FINDINGS:" in titled, repr(titled))
+
+check("a report with no header is unchanged",
+      assemble(ORDER, TITLES, {"findings": "Tree in bud opacities."})
+      == assemble(ORDER, TITLES, {"findings": "Tree in bud opacities."}, ""),
+      "the header argument is not optional in practice")
+
+check("a header with nothing under it is not a report",
+      assemble(ORDER, TITLES, {"findings": "", "impression": ""}, HEADER) == "",
+      repr(assemble(ORDER, TITLES, {}, HEADER)))
+
+check("a blank header is ignored rather than left as empty lines",
+      assemble(ORDER, TITLES, {"findings": "Nodules."}, "   " + NL + "  ")
+      == "FINDINGS:" + NL + "Nodules.",
+      repr(assemble(ORDER, TITLES, {"findings": "Nodules."}, "  ")))
+
+check("editing a section does not disturb the block",
+      assemble(ORDER, TITLES, {"findings": "Edited by the doctor."}, HEADER)
+      .startswith(HEADER), "the header must not be editable through sections")
+
+
 if __name__ == "__main__":
     failures = [r for r in _results if not r[0]]
     for ok, name, detail in _results:

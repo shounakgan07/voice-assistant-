@@ -15,7 +15,8 @@ import os
 import queue
 import threading
 
-from . import audio, dashboard as dashboard_module, inject, layout, pipeline, refine, report_review, review
+from . import (appwindow, audio, dashboard as dashboard_module, inject, layout,
+               pipeline, refine, report_review, review)
 from .keys import ChordListener, ChordSpec
 from .overlay import Overlay
 from .tray import Tray
@@ -108,6 +109,7 @@ class DictationApp:
         # Built on demand: a radiologist who never opens it pays nothing, and
         # the tray still works on a machine where Tk cannot start at all.
         self.dashboard = None
+        self.window_mode = False        # True once the app owns a window of its own
 
         self.listener = ChordListener(self.hotkey, self.toggle)
         self._worker = threading.Thread(target=self._run_worker, name="dictation", daemon=True)
@@ -117,6 +119,9 @@ class DictationApp:
     def run(self) -> None:
         self._worker.start()
         self.listener.start()
+        if self._kind() == "app" and appwindow.available():
+            self._run_windowed()
+            return
         if _env("DESKTOP_DASHBOARD", "off").lower() in ("on", "1", "true", "yes"):
             self.open_dashboard()
         try:
@@ -124,7 +129,226 @@ class DictationApp:
         finally:
             self.listener.stop()
 
+    def _run_windowed(self) -> None:
+        """The app as a window, with the tray behind it rather than instead of it.
+
+        The two message loops swap places. WebView2 wants the thread it was
+        started on, so it gets the main one; the tray moves to a thread of its
+        own, which costs nothing because `Tray.run` creates its window and
+        pumps it in the same call.
+
+        `webview.start` returns only when the window is destroyed, and closing
+        it does not destroy it -- so this blocks until Quit, exactly as
+        `tray.run` used to.
+        """
+        from . import webui
+
+        self.web_url = webui.serve(self)
+        self.window_mode = True
+        threading.Thread(target=self.tray.run, name="tray", daemon=True).start()
+        try:
+            appwindow.start(self.web_url, on_hidden=self._still_listening)
+        finally:
+            self.window_mode = False
+            self.listener.stop()
+
+    def _bring_forward(self) -> None:
+        """Put the window in front, now that there is a report on it.
+
+        Not when the hotkey is pressed. A radiologist dictates while reading
+        the scan, and a window that jumped in front of the images the moment
+        they started speaking would be taking the screen away at exactly the
+        wrong time. Nothing moves while they talk -- the recording pill at the
+        bottom of the screen is the whole of the feedback -- and the dashboard
+        comes back on its own when there is something to read.
+
+        Also on failure, deliberately. A draft that could not be built is the
+        case where the doctor most needs to see the screen, and a tool that
+        surfaces itself for good news and stays hidden for bad news is one
+        nobody should trust with a report.
+        """
+        if self.window_mode:
+            appwindow.show()
+
+    # -- where finished work goes ------------------------------------------
+    #
+    # Both were spelled out twice, in `finalize_report` and in the page's save
+    # handler, which is one copy too many for a path that decides where a
+    # clinical document lands.
+
+    @staticmethod
+    def drafts_dir():
+        from pathlib import Path
+
+        return Path(_env("RADIOLOGY_DRAFTS", "")
+                    or Path.home() / "Documents" / "VGVox drafts")
+
+    @staticmethod
+    def reports_dir():
+        from pathlib import Path
+
+        return Path(_env("RADIOLOGY_REPORTS", "")
+                    or Path.home() / "Documents" / "VGVox reports")
+
+    def history(self, limit: int = 60) -> list[dict]:
+        """Everything already saved or signed, newest first.
+
+        Read off the disk each time rather than kept in memory. The folders
+        are the record -- a report the app has forgotten is still a report --
+        and a doctor who copied one in from another machine should see it
+        here too.
+
+        The id is the file stem, never a path. The page sends it back to ask
+        for the contents, and a path from the page is a path the page could
+        have made up.
+        """
+        import json
+        from datetime import datetime
+
+        out = []
+        for folder, kind in ((self.reports_dir(), "final"), (self.drafts_dir(), "draft")):
+            if not folder.is_dir():
+                continue
+            for path in folder.glob("*.json"):
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    log.warning("unreadable history file: %s", path)
+                    continue
+                study = data.get("study") or {}
+                when = data.get("finalised_at") or data.get("saved_at") or ""
+                if not when:
+                    when = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+                out.append({
+                    "id": f"{kind}:{path.stem}",
+                    "kind": kind,
+                    "patient": study.get("patient_name") or study.get("patient_id") or "Unknown",
+                    "patient_id": study.get("patient_id") or "",
+                    "examination": (data.get("detection") or {}).get("examination")
+                                   or study.get("study_description") or "",
+                    "format": data.get("template_name") or "",
+                    "when": when,
+                    "characters": len(data.get("report_text") or ""),
+                })
+        out.sort(key=lambda item: item["when"], reverse=True)
+        return out[:limit]
+
+    def _history_file(self, item_id: str):
+        """Resolve an id back to a file, refusing anything that leaves the folder."""
+        kind, _, stem = (item_id or "").partition(":")
+        folder = {"final": self.reports_dir(), "draft": self.drafts_dir()}.get(kind)
+        if folder is None or not stem:
+            return None
+        path = (folder / f"{stem}.json").resolve()
+        # A stem containing .. or a separator would otherwise reach outside the
+        # folder. The page never sends one; something else might.
+        if folder.resolve() not in path.parents:
+            log.warning("history id escapes its folder: %r", item_id)
+            return None
+        return path if path.is_file() else None
+
+    def history_item(self, item_id: str) -> dict:
+        """One saved report, as text and as sections."""
+        import json
+
+        from .report_review import assemble
+
+        path = self._history_file(item_id)
+        if path is None:
+            return {"error": "that report is no longer there"}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return {"error": f"could not read it: {exc}"}
+
+        text = data.get("report_text")
+        if not text:
+            text = assemble(data.get("section_order") or [],
+                            data.get("section_titles") or {},
+                            data.get("sections") or {},
+                            data.get("header") or "")
+        return {
+            "id": item_id,
+            "kind": item_id.split(":", 1)[0],
+            "text": text,
+            "header": data.get("header") or "",
+            "study": data.get("study") or {},
+            "template_name": data.get("template_name") or "",
+            "when": data.get("finalised_at") or data.get("saved_at") or "",
+            "reopenable": item_id.startswith("draft:"),
+        }
+
+    def reopen_history(self, item_id: str) -> dict:
+        """Put a saved draft back on the dashboard to carry on editing.
+
+        Drafts only. A finalised report has been signed, and re-opening one
+        for editing without saying so would make the signature mean less than
+        it should -- it can be read and copied from the history panel, and a
+        correction to it is a new report.
+        """
+        import json
+
+        from radiology.engine import Draft
+
+        if not (item_id or "").startswith("draft:"):
+            return {"error": "a finalised report cannot be reopened for editing"}
+        path = self._history_file(item_id)
+        if path is None:
+            return {"error": "that draft is no longer there"}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return {"error": f"could not read it: {exc}"}
+
+        known = {f for f in Draft.__dataclass_fields__}
+        fields = {k: v for k, v in data.items() if k in known}
+        # `ok` is required and says whether the draft was buildable. A file on
+        # disk is one that was built, whatever it does or does not record --
+        # and a draft saved before the field existed must still reopen.
+        fields["ok"] = True
+        fields.pop("reason", None)
+        draft = Draft(**fields)
+        self.current_draft = draft
+        self.finalized = None
+        self.last_error = None
+        self.draft_version += 1
+        log.info("reopened draft %s", item_id)
+        return {"ok": True, "template_name": draft.template_name}
+
+    def toggle_pause(self) -> dict:
+        """Pause or resume the dictation in progress.
+
+        The recording is not ended and nothing is transcribed. What is spoken
+        while paused is discarded -- see `audio.Recorder.pause` -- so the
+        transcript reads as though the interruption never happened.
+        """
+        if self.state != RECORDING:
+            return {"error": "nothing is being recorded"}
+        if self._recorder.paused:
+            self._recorder.resume()
+            self.tray.set_state(RECORDING, "Recording")
+        else:
+            self._recorder.pause()
+            self.tray.set_state(RECORDING, "Paused")
+        return {"ok": True, "paused": self._recorder.paused}
+
+    def _still_listening(self) -> None:
+        """Say, once, that closing the window did not close the app.
+
+        Otherwise the hotkey keeps working and the microphone keeps being
+        armed with nothing on screen to say so, which is the one behaviour a
+        recording tool must never have.
+        """
+        self.tray.notify(
+            "VG Vox is still listening",
+            f"{self.hotkey.label()} still starts a dictation. Open the window "
+            "again from the tray icon, or quit from there.")
+
     def _shutdown(self) -> None:
+        # Destroying the window is what lets `webview.start` return; without
+        # it, Quit would stop the tray and leave the process alive with a
+        # window nobody can reach.
+        appwindow.close()
         self._jobs.put(("quit", None))
 
     def show_web_dashboard(self) -> None:
@@ -158,14 +382,24 @@ class DictationApp:
             self.tray.notify("Dashboard unavailable",
                              "The reporting window could not be opened; the hotkey still works.")
 
+    @staticmethod
+    def _kind() -> str:
+        return _env("DESKTOP_DASHBOARD_KIND", "app").lower()
+
     def open_dashboard(self) -> None:
         """Whichever dashboard is configured.
 
-        `web` is the one built to be looked at; `window` is the tkinter one,
-        which needs no browser and is what to fall back to on a machine where
-        opening one is not wanted.
+        `app`    the dashboard in a window of the app's own -- the default
+        `web`    the same page, in whatever browser is set as default
+        `window` the tkinter one: no browser, no port, and nothing to install
+
+        In `app` this is the tray's "Dashboard" item bringing the window back
+        after it was closed, so it shows rather than creates: the window was
+        made once, on the main thread, by `_run_windowed`.
         """
-        if _env("DESKTOP_DASHBOARD_KIND", "web").lower() == "window":
+        if self.window_mode:
+            appwindow.show()
+        elif self._kind() == "window":
             self.show_dashboard()
         else:
             self.show_web_dashboard()
@@ -226,12 +460,11 @@ class DictationApp:
 
         merged = {sid: sections.get(sid, draft.sections.get(sid, "") or "")
                   for sid in draft.section_order}
-        text = assemble(draft.section_order, draft.section_titles, merged)
+        text = assemble(draft.section_order, draft.section_titles, merged, draft.header)
         if not text.strip():
             return {"error": "every section is empty"}
 
-        folder = Path(os.getenv("RADIOLOGY_REPORTS")
-                      or Path.home() / "Documents" / "VGVox reports")
+        folder = self.reports_dir()
         folder.mkdir(parents=True, exist_ok=True)
         study = draft.study or {}
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -448,7 +681,12 @@ class DictationApp:
         if requested or self._radiology_wanted():
             text = self._radiology_report(text, result, requested)
             if text is None:
-                log.info("discarded")
+                # None means the draft was handed to the dashboard and there is
+                # nothing left to insert -- the ordinary, successful ending for
+                # a report. It was logged as "discarded", which reads in a log
+                # exactly like the dictation having been thrown away, and sent
+                # an hour of debugging in the wrong direction.
+                log.info("draft handed to the dashboard; nothing inserted")
                 return
         else:
             if self.layout:
@@ -544,6 +782,7 @@ class DictationApp:
             log.exception("report generation failed; inserting the transcript")
             if self._window_dashboard_open():
                 self.dashboard.post("error", f"Report generation failed: {exc}")
+            self._bring_forward()
             self.tray.notify("Report failed",
                              "The transcript was kept and will be inserted instead.")
             return text
@@ -555,6 +794,7 @@ class DictationApp:
             if self._window_dashboard_open():
                 self.dashboard.post("error", f"{draft.reason} The transcript was kept.")
                 self.dashboard.post("draft", None)
+            self._bring_forward()
             self.last_error = f"{draft.reason} The transcript was kept."
             self.tray.notify("No report generated", f"{draft.reason} Inserting the transcript.")
             return text
@@ -582,6 +822,7 @@ class DictationApp:
             # The page is already polling `current_draft`, set above, so it has
             # the report before this returns. Nothing is inserted anywhere: the
             # doctor reads, edits and finalises it where it appeared.
+            self._bring_forward()
             self.tray.set_state(IDLE, "Draft ready in the dashboard")
             return None
 

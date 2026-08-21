@@ -665,7 +665,8 @@ class Dashboard:
             return
         from .report_review import assemble
 
-        text = assemble(self._draft.section_order, self._draft.section_titles, self._edited())
+        text = assemble(self._draft.section_order, self._draft.section_titles, self._edited(),
+                        self._draft.header)
         if not text.strip():
             messagebox.showinfo("Nothing to insert", "Every section is empty.")
             return
@@ -690,7 +691,8 @@ class Dashboard:
 
         from .report_review import assemble
 
-        text = assemble(self._draft.section_order, self._draft.section_titles, self._edited())
+        text = assemble(self._draft.section_order, self._draft.section_titles, self._edited(),
+                        self._draft.header)
         try:
             if path.lower().endswith(".txt"):
                 with open(path, "w", encoding="utf-8") as fh:

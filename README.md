@@ -57,9 +57,15 @@ Ctrl+Win  (low-level keyboard hook, fires on clean release)
                                 └─ paste into the captured window, clipboard restored
 ```
 
-There is no server and no browser. `stt.py` and `corrector.py` are imported in-process
-from `server/`, so a dictation never crosses a socket; everything else is `ctypes`
-against Win32, which is already in the standard library.
+A dictation never crosses a socket. `stt.py` and `corrector.py` are imported in-process
+from `server/`, and everything the hotkey path touches is `ctypes` against Win32, which is
+already in the standard library.
+
+The reporting dashboard is the one exception, and a deliberately small one: it is HTML,
+served to the loopback interface by `http.server`, and shown in a window of the app's own
+using the WebView2 runtime that already ships with Windows. That buys a dashboard that
+does not look like 1998 without adding a web framework, a browser or a second process —
+and when WebView2 is missing the same page opens in the default browser instead.
 
 Transcription is a single pass over the complete recording rather than a streaming one.
 Context is what disambiguates a drug name, and a hotkey tool has no live display to feed,
@@ -83,6 +89,13 @@ Windows only — the hotkey, the tray icon and the insertion are all Win32.
 | `desktop/tray.py` | Tray icon and the state it carries |
 | `desktop/_icon_data.py` | Tray artwork as embedded BGRA — generated, not edited |
 | `desktop/win32.py` | The ctypes bindings everything else uses |
+| `desktop/appwindow.py` | The application window: WebView2, and fitting it to the screen |
+| `desktop/webui.py` | Serves the dashboard and its API to 127.0.0.1 |
+| `desktop/webui/index.html` | The dashboard itself — cases, context, mic, report, finalise |
+| `desktop/dashboard.py` | The tkinter dashboard, for a machine with no WebView2 |
+| `desktop/test_dashboard_page.py` | Structural checks on the page: ids, class collisions, theme tokens |
+| `desktop/test_dashboard_api.py` | Pause, history, and the path-escape refusals |
+| `desktop/report_review.py` | The section-by-section review modal, and `assemble` |
 | `server/config.py` | All model/device choices, env-driven |
 | `server/stt.py` | Whisper wrapper (faster-whisper) |
 | `server/cuda_paths.py` | Registers the CUDA DLL directories `stt.py` needs on Windows |
@@ -153,7 +166,23 @@ powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -Remove
 
 That launches it with `pythonw.exe`, so there is no console window. Output goes to
 `%LOCALAPPDATA%\VGVox\desktop.log` — the first thing to read when the hotkey
-does nothing. To run it in a terminal instead, where the log goes to the console:
+does nothing.
+
+**Unless the venv was built on the Microsoft Store build of Python**, in which case
+Windows redirects everything written under `%LOCALAPPDATA%` into that package's own
+LocalCache — silently, below Python, so the app writes one path and the file appears at
+another. `desktop/__main__.py` asks Windows for the package family name and writes to the
+real location, and prints it on startup and under `--check`:
+
+```powershell
+server\venv\Scripts\python.exe -m desktop --check
+# log          : C:\Users\you\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_<id>\LocalCache\Local\VGVox\desktop.log
+```
+
+Worth knowing before concluding the app never started: it started, logged, and the log was
+somewhere the documented path does not reach.
+
+To run it in a terminal instead, where the log goes to the console:
 
 ```powershell
 server\venv\Scripts\python.exe -m desktop
@@ -166,11 +195,81 @@ once both a Start Menu entry and an autostart shortcut exist.
 The model loads at startup, which takes a few seconds; the tray icon is grey when it is
 ready. The first dictation after that is not slower than the rest.
 
+### The application window
+
+VG Vox opens as an application: one window, its own icon, its own taskbar button, no
+address bar and no tab. Inside it is the reporting dashboard — the case list, the detected
+format, the microphone, the draft and the buttons that finish it.
+
+It is the same HTML that `DESKTOP_DASHBOARD_KIND=web` opens in a browser. `appwindow.py`
+is a frame around it, drawn by the WebView2 runtime that is part of Windows 11 and comes
+with Edge on Windows 10, so there is no second copy of the dashboard to keep in step.
+
+Three things about it are decisions rather than defaults:
+
+- **Closing the window does not close the app.** It hides, and the tray icon, the keyboard
+  hook and the loaded models stay exactly where they were. A dictation tool is a hotkey
+  that works while you are looking at something else, and a doctor who closed the report
+  window has not asked to stop dictating. The tray says so once, the first time, because a
+  microphone that is still armed with nothing on screen is the one state this must never
+  reach silently. Quit is still the tray's Quit.
+- **The window is fitted to the screen, not to a number.** 1440x920 is a reasonable size
+  and a hundred pixels too tall for a 1536x816 laptop work area, where it opened with
+  *Save draft* and *Finalise report* underneath the taskbar. `fit()` clamps to the work
+  area — the taskbar excluded, since that is what the buttons were lost behind — and
+  centres what is left. [`desktop/test_appwindow.py`](desktop/test_appwindow.py) holds it
+  to that across six displays.
+- **The main thread goes to WebView2 and the tray moves to a thread of its own.** Both
+  pump Windows messages and WinForms wants the thread it started on, so one of them had to
+  move; the tray is the one that can, because `Tray.run` creates its window and pumps it
+  inside the same call.
+
+`pywebview` is an optional dependency. Without it — or on a machine with no WebView2 —
+`available()` says so at startup and the dashboard opens in the default browser, which is
+what the app did before there was a window.
+
+### The dashboard
+
+Everything happens on the one page: pick the patient, dictate, read, edit, sign.
+
+- **Search the worklist.** Above the case list, matching name, ID, study and modality
+  together — "sunita ct" narrows rather than widens — with the matched text highlighted.
+  `Ctrl+F` puts the cursor in it, `Esc` clears it, and `Enter` picks the case when only one
+  is left.
+- **A mic button, not only a hotkey.** Start and stop from the page, for a machine where
+  `Ctrl+Win` is taken by something else. It calls the same `toggle` the hotkey calls.
+- **Pause and Resume.** The device stays open and its blocks are dropped, so nothing said
+  during the interruption is recorded and the timer stops with it. Closing and reopening
+  the stream would be tidier and would lose the first fraction of a second of speech on the
+  way back, which is where the next word is.
+- **Every section is editable**, and Undo and Redo are real — a debounced stack of
+  whole-report snapshots, so a sentence moved from Findings to Impression is one step back.
+  They used to call `document.execCommand('undo')`, which is deprecated, does nothing to a
+  textarea set from script, and so did nothing at all. Only the patient block is read-only:
+  it is the scan header, and a report filed against the wrong patient is not a mistake that
+  retyping a name would catch.
+- **Previous reports.** Everything already saved or signed on this machine, newest first,
+  read off the two folders each time — the folders are the record, not the app's memory. A
+  finalised report can be read and copied; a saved draft can also be reopened to carry on
+  editing, because a signature that can be quietly edited afterwards is not one.
+- **Light and dark.** Follows the system unless told otherwise, and remembers being told.
+  A radiologist reads on a dark viewer for hours.
+
 ### Keys
 
 | Key | Does |
 |---|---|
 | `Ctrl+Win` | start dictating; press again to stop and insert |
+
+On the dashboard:
+
+| Key | Does |
+|---|---|
+| `Ctrl+F` | jump to the patient search |
+| `Ctrl+Z` / `Ctrl+Y` | undo and redo the report edits |
+| `Ctrl+S` | save the draft |
+| `Ctrl+Enter` | finalise the report |
+| `Esc` | close the history panel, or clear the search |
 
 Left-clicking the tray icon does the same thing, and right-clicking it offers Quit. The
 icon is the VG Vox monogram with a dot in the corner carrying the state: grey idle, red
@@ -505,7 +604,10 @@ on a report.
 |---|---|---|
 | `DESKTOP_MODE` | `dictation` | `dictation`, `radiology`, or `auto` — see above |
 | `DESKTOP_TRANSLATE` | `off` | `on` dictates in any language and reports in English; needs `DESKTOP_LANGUAGE` blank |
-| `RADIOLOGY_CONTEXT` | `none` | `none`, `file:C:\path\study.json`, or `mock:{...}` |
+| `RADIOLOGY_CONTEXT` | `none` | `none`, `dicom:D:\scans`, `worklist:file\format\patient_data.docx`, `file:C:\path\study.json`, or `mock:{...}` |
+| `RADIOLOGY_PATIENT` | *(blank)* | which patient of a worklist to report on; blank means the newest study |
+| `DESKTOP_DASHBOARD` | `off` | `on` opens the dashboard at startup; it is on the tray menu either way |
+| `DESKTOP_DASHBOARD_KIND` | `app` | `app` a window of its own, `web` the browser, `window` the tkinter one |
 | `LLAMACPP_REPO` | `Qwen/Qwen2.5-7B-Instruct-GGUF` | the model that does the mapping |
 | `LLAMACPP_N_GPU_LAYERS` | `0` | 0 keeps the LLM off a card that Whisper is using |
 
@@ -543,43 +645,49 @@ Pillow is a build-time dependency only and is deliberately absent from
 
 ## Packaging
 
-The target machine needs no Python, no venv, no pip and no CUDA install:
+A folder the target machine can run with no Python, no venv, no pip and no CUDA install:
 
 ```powershell
 server\venv\Scripts\pip install pyinstaller
 server\venv\Scripts\python.exe -m PyInstaller packaging\vg-vox.spec --noconfirm
 ```
 
-That produces `dist\VGVox.exe`, ~96 MB. Nothing about the pipeline changes —
-same faster-whisper, same `corrector.py` — so `hotwords` priming and every guard below
-survive. Install it on the target with the same script:
+That produces `dist\VG Vox\VGVox.exe`. Nothing about the pipeline changes — same
+faster-whisper, same `corrector.py`, same guards, same radiology templates — so `hotwords`
+priming and everything below survives. Put it on the Desktop and in the Start menu with:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -Exe dist\VGVox.exe
+powershell -ExecutionPolicy Bypass -File scripts\install-dictation.ps1 -Exe "dist\VG Vox\VGVox.exe"
 ```
 
-Three things about the packaged build differ from running it out of the checkout, and all
-three have bitten already:
+Four things about the packaged build differ from running it out of the checkout, and all
+four have bitten already:
 
-- **`.env` lives beside the .exe, not in `server/`.** A one-file build unpacks itself to a
-  temporary directory that is deleted on exit, so a bundled `.env` would be both
-  unreachable and unable to persist an edit. `config.py` reads it from
-  `Path(sys.executable).parent` when frozen. Ship a `.env` next to the exe or the app runs
-  on defaults — which, if `HF_HOME` is what you lost, means silently re-downloading the
-  model into a second cache.
-- **Roughly 8 s of the startup is extraction**, every launch, because a one-file exe
-  unpacks ~96 MB to `%TEMP%` before Python starts. Acceptable for something that launches
-  once at login and then sits in the tray; if it is not, build `--onedir` instead and ship
-  the folder — same code, ~1 s start, but no longer a single file.
-- **CPU-only.** cuBLAS and cuDNN come from the `nvidia-*-cu12` wheels and run to ~1.5 GB,
-  which would dwarf the rest, so `nvidia` is in the spec's `excludes`.
-  `cuda_paths.register_cuda_libraries` catches the resulting `ImportError` and returns
-  `[]`, so a GPU machine degrades to CPU rather than failing to start. Remove the exclude
-  to build a GPU bundle.
+- **A folder, not a single file.** A one-file build unpacks its whole payload to `%TEMP%`
+  on every launch, and this payload is measured in gigabytes — a minute of startup and
+  2.5 GB written to disk each time. The folder starts in about a second and is what gets
+  copied to another machine.
+- **The GPU comes with it.** All 16 CUDA DLLs, just under 2 GB, and the bulk of the build.
+  Not optional: large-v3 takes about ten seconds for a minute of dictation on this card and
+  several minutes on the CPU, and a radiologist waiting minutes for a report has been given
+  a slower way of typing. They are flattened beside the exe rather than left under
+  `nvidia/*/bin`, because `nvidia` is a namespace package with no code and does not survive
+  freezing — `cuda_paths` looks in `sys._MEIPASS` when `sys.frozen` is set. Put `'nvidia'`
+  back in the spec's `excludes` and drop `_cuda_dlls()` for a small CPU-only bundle.
+- **`.env` lives beside the .exe, not in `server/`.** `config.py` reads it from
+  `Path(sys.executable).parent` when frozen, so an edit survives a restart. Ship a `.env`
+  next to the exe or the app runs on defaults — and if `HF_HOME` is what you lost, that
+  means silently re-downloading the model into a second cache. `RADIOLOGY_CONTEXT` is a
+  relative path, so copy `file/` beside the exe too and let the shortcut's working
+  directory be the app folder.
+- **The window degrades before it fails.** `pywebview` reaches WebView2 through pythonnet,
+  which is loaded rather than imported and is the part of this bundle most likely to be
+  missing something. If it is, `appwindow.available()` returns False at startup and the
+  dashboard opens in the default browser — the same page, one worse frame.
 
 **The model is not bundled.** faster-whisper fetches it on first run and caches it under
-`HF_HOME`, exactly as the unfrozen app does. That keeps the exe at 96 MB rather than
-several hundred, but the first launch on a new machine needs internet.
+`HF_HOME`, exactly as the unfrozen app does. The first launch on a new machine needs
+internet; after that it does not.
 
 ## Choosing models
 
@@ -675,8 +783,10 @@ cd server
 venv\Scripts\python.exe test_corrector.py     # correction, incl. must-not-corrupt cases
 
 cd ..
-server\venv\Scripts\python.exe -m desktop.test_keys     # the global chord, incl. Ctrl+Win+Left
-server\venv\Scripts\python.exe -m desktop.test_guards   # hallucination and confidence guards
+server\venv\Scripts\python.exe -m desktop.test_keys       # the global chord, incl. Ctrl+Win+Left
+server\venv\Scripts\python.exe -m desktop.test_guards     # hallucination and confidence guards
+server\venv\Scripts\python.exe -m desktop.test_appwindow  # the window fits the screen it opens on
+server\venv\Scripts\python.exe server\test_radiology.py   # templates, detection and the report guards
 ```
 
 The negative cases matter more than the positive ones. A missed correction leaves the

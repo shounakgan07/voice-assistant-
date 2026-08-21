@@ -73,3 +73,7 @@ server/radiology/data/_extracted/
 
 # The department's own report library, if it is placed here to be mined.
 file/PACS Scan Reports/
+
+# Local editor and assistant tooling. Machine-specific, and not part of the
+# project any more than an IDE workspace file is.
+.claude/

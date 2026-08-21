@@ -146,6 +146,8 @@ class Api:
             return self.context()
         if name == "draft":
             return {"draft": self.draft()}
+        if name == "history":
+            return {"history": self.app.history()}
         return {"error": f"unknown route {name!r}"}
 
     def state(self) -> dict:
@@ -164,13 +166,27 @@ class Api:
         return {
             "state": state,
             "levels": self._levels,
-            "elapsed": round(time.time() - started, 1) if started else 0.0,
+            # Recorded seconds, not wall clock. They are the same until the
+            # doctor pauses, and after that the wall clock is measuring the
+            # interruption rather than the dictation.
+            "elapsed": self._elapsed(state, started),
             "hotkey": self.app.hotkey.label(),
             "dictating_into": getattr(self.app, "dictate_target", None),
             "draft_version": getattr(self.app, "draft_version", 0),
             "error": getattr(self.app, "last_error", None),
             "finalized": getattr(self.app, "finalized", None),
+            "paused": bool(getattr(self.app._recorder, "paused", False)) if state == "recording" else False,
         }
+
+    def _elapsed(self, state: str, started) -> float:
+        if state == "recording":
+            try:
+                return round(float(self.app._recorder.seconds), 1)
+            except Exception:
+                pass
+        import time
+
+        return round(time.time() - started, 1) if started else 0.0
 
     def cases(self) -> list[dict]:
         import os
@@ -250,6 +266,10 @@ class Api:
         return {
             "template_id": draft.template_id,
             "template_name": draft.template_name,
+            # Not one of the sections. It is drawn above them and is not
+            # editable, because it came off the scan rather than out of the
+            # dictation.
+            "header": draft.header or "",
             "sections": [
                 {"id": sid,
                  "title": draft.section_titles.get(sid, sid),
@@ -279,6 +299,12 @@ class Api:
             return self._select(body.get("patient_id"))
         if name == "format":
             return self._format(body.get("template_id"))
+        if name == "pause":
+            return self.app.toggle_pause()
+        if name == "history-item":
+            return self.app.history_item(body.get("id") or "")
+        if name == "history-open":
+            return self.app.reopen_history(body.get("id") or "")
         if name == "finalize":
             return self.app.finalize_report(body.get("sections") or {})
         if name == "text":
@@ -318,7 +344,7 @@ class Api:
             return ""
         merged = {sid: edited.get(sid, draft.sections.get(sid, "") or "")
                   for sid in draft.section_order}
-        return assemble(draft.section_order, draft.section_titles, merged)
+        return assemble(draft.section_order, draft.section_titles, merged, draft.header)
 
     def _insert(self, edited: dict) -> dict:
         text = self._sections_from(edited)
@@ -336,8 +362,7 @@ class Api:
         if draft is None:
             return {"error": "no draft"}
 
-        folder = Path(os.getenv("RADIOLOGY_DRAFTS")
-                      or Path.home() / "Documents" / "VGVox drafts")
+        folder = self.app.drafts_dir()
         folder.mkdir(parents=True, exist_ok=True)
         study = draft.study or {}
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

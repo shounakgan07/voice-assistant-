@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VG Vox — Reporting</title>
 <style>
+  /* ------------------------------------------------------------------ theme
+     Light is the default and dark is a full re-declaration of the same
+     tokens, so every rule below is written once against names rather than
+     colours. `data-theme` on <html> is the doctor's explicit choice; with no
+     choice made the system's preference decides, which is why the media query
+     is guarded against an explicit light.
+
+     A radiologist reads on a dark viewer for hours. A white dashboard beside
+     it is not only a matter of taste. */
   :root {
     --bg:        #F1F4F6;
     --card:      #FFFFFF;
@@ -13,20 +22,84 @@
     --muted:     #5C6B77;
     --faint:     #93A1AC;
     --line:      #E3E9ED;
+    --line-soft: #EDF1F3;
     --accent:    #106C7A;
     --accent-2:  #E6F2F3;
+    --accent-3:  #D8EAEC;
     --amber:     #9A6608;
     --amber-bg:  #FDF3E2;
+    --amber-line:#E8CBA4;
+    --amber-ink: #7A5209;
     --danger:    #A62B2B;
     --danger-bg: #FBEDED;
+    --danger-line:#F0D5D5;
     --good:      #146B4E;
     --good-bg:   #E6F4EF;
+    --good-line: #BFE0D3;
     --rec:       #C62828;
+    --wave:      #CBD5DB;
     --radius:    14px;
     --shadow:    0 1px 2px rgba(16,26,32,.04), 0 8px 24px rgba(16,26,32,.06);
     --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
     --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   }
+
+  :root[data-theme="dark"] {
+    --bg:        #0E1418;
+    --card:      #161E24;
+    --sunken:    #111A1F;
+    --ink:       #E6EDF1;
+    --muted:     #9AAAB5;
+    --faint:     #6B7C88;
+    --line:      #253039;
+    --line-soft: #1E2830;
+    --accent:    #3FB3C4;
+    --accent-2:  #14313A;
+    --accent-3:  #1B4049;
+    --amber:     #E0AB4A;
+    --amber-bg:  #2A2214;
+    --amber-line:#4A3A1C;
+    --amber-ink: #E8C88A;
+    --danger:    #F08A8A;
+    --danger-bg: #2C1A1A;
+    --danger-line:#4A2626;
+    --good:      #57C79B;
+    --good-bg:   #12291F;
+    --good-line: #24473A;
+    --rec:       #FF6B6B;
+    --wave:      #33434E;
+    --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:        #0E1418;
+      --card:      #161E24;
+      --sunken:    #111A1F;
+      --ink:       #E6EDF1;
+      --muted:     #9AAAB5;
+      --faint:     #6B7C88;
+      --line:      #253039;
+      --line-soft: #1E2830;
+      --accent:    #3FB3C4;
+      --accent-2:  #14313A;
+      --accent-3:  #1B4049;
+      --amber:     #E0AB4A;
+      --amber-bg:  #2A2214;
+      --amber-line:#4A3A1C;
+      --amber-ink: #E8C88A;
+      --danger:    #F08A8A;
+      --danger-bg: #2C1A1A;
+      --danger-line:#4A2626;
+      --good:      #57C79B;
+      --good-bg:   #12291F;
+      --good-line: #24473A;
+      --rec:       #FF6B6B;
+      --wave:      #33434E;
+      --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
@@ -35,41 +108,72 @@
     -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
-  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  ::selection { background: var(--accent-3); }
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
 
   /* ---------- shell ---------- */
-  .app { display: grid; grid-template-columns: 296px 1fr; height: 100vh; }
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
 
   /* ---------- sidebar ---------- */
   .side { background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 20px 22px 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 12px; }
   .logo {
     width: 34px; height: 34px; border-radius: 10px; flex: none;
     background: var(--accent); color: #fff; display: grid; place-items: center;
     font-weight: 700; font-size: 13px; letter-spacing: .02em;
   }
-  .brand b { font-size: 15px; letter-spacing: -.01em; }
+  .brand b { font-size: 15px; letter-spacing: -.01em; display: block; }
   .brand span { display: block; font-size: 11px; color: var(--faint); font-weight: 400; }
+  .brand .spacer { flex: 1; }
 
-  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 8px; }
+  .search-wrap { padding: 0 18px 10px; position: relative; }
+  .search {
+    width: 100%; font: inherit; font-size: 13px; padding: 8px 30px 8px 32px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--sunken);
+    color: var(--ink); transition: border-color .12s, background .12s;
+  }
+  .search::placeholder { color: var(--faint); }
+  .search:focus { outline: none; border-color: var(--accent); background: var(--card); }
+  .search::-webkit-search-cancel-button { display: none; }
+  .search-icon {
+    position: absolute; left: 28px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; color: var(--faint); pointer-events: none;
+  }
+  .search-clear {
+    position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
+    color: var(--faint); font-size: 15px; line-height: 1; padding: 2px 5px;
+    border-radius: 6px; display: none;
+  }
+  .search-clear.show { display: block; }
+  .search-clear:hover { background: var(--sunken); color: var(--ink); }
+
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 18px 8px; }
   .side-head h2 { margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
   .pill-count { font-family: var(--mono); font-size: 11px; color: var(--muted); background: var(--sunken); padding: 1px 8px; border-radius: 20px; }
-  .icon-btn { color: var(--accent); padding: 2px 6px; border-radius: 8px; font-size: 13px; }
+  .icon-btn { color: var(--accent); padding: 3px 7px; border-radius: 8px; font-size: 13px; transition: background .12s; }
   .icon-btn:hover { background: var(--accent-2); }
 
-  .cases { overflow-y: auto; padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+  .cases { overflow-y: auto; padding: 2px 10px 16px; display: flex; flex-direction: column; gap: 3px; min-height: 0; flex: 1; }
   .case {
     display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center;
     padding: 9px 10px; border-radius: 11px; cursor: pointer; border: 1px solid transparent;
+    transition: background .12s, border-color .12s;
   }
   .case:hover { background: var(--sunken); }
-  .case[aria-selected="true"] { background: var(--accent-2); border-color: #C9E2E5; }
+  .case[aria-selected="true"] { background: var(--accent-2); border-color: var(--accent-3); }
   .avatar {
     width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 12px; font-weight: 600; color: #fff; letter-spacing: .02em;
+    font-size: 12px; font-weight: 600; color: #fff; letter-spacing: .02em; flex: none;
   }
   .case-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .case-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case mark { background: var(--accent-3); color: inherit; border-radius: 3px; padding: 0 1px; }
   .chip {
     font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .04em;
     padding: 2px 7px; border-radius: 6px; background: var(--sunken); color: var(--muted);
@@ -80,11 +184,25 @@
   .chip.US { background: #FDF0E4; color: #96591A; }
   .chip.MG { background: #FBEAF1; color: #9B3567; }
   .chip.XA { background: #FDECEC; color: #9E3232; }
+  :root[data-theme="dark"] .chip.CT { background: #16283A; color: #7FB6E4; }
+  :root[data-theme="dark"] .chip.MR { background: #221E38; color: #A99BE0; }
+  :root[data-theme="dark"] .chip.CR, :root[data-theme="dark"] .chip.DX { background: #14291F; color: #7CC7A2; }
+  :root[data-theme="dark"] .chip.US { background: #2E2113; color: #DDA55E; }
+  :root[data-theme="dark"] .chip.MG { background: #2E1A24; color: #DE8FB4; }
+  :root[data-theme="dark"] .chip.XA { background: #2E1A1A; color: #E08E8E; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .chip.CT { background: #16283A; color: #7FB6E4; }
+    :root:not([data-theme="light"]) .chip.MR { background: #221E38; color: #A99BE0; }
+    :root:not([data-theme="light"]) .chip.CR,
+    :root:not([data-theme="light"]) .chip.DX { background: #14291F; color: #7CC7A2; }
+    :root:not([data-theme="light"]) .chip.US { background: #2E2113; color: #DDA55E; }
+    :root:not([data-theme="light"]) .chip.MG { background: #2E1A24; color: #DE8FB4; }
+    :root:not([data-theme="light"]) .chip.XA { background: #2E1A1A; color: #E08E8E; }
+  }
 
   /* ---------- main ---------- */
   .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .scroll { overflow-y: auto; padding: 18px 22px 0; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
-
+  .scroll { overflow-y: auto; padding: 18px 22px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 
   /* context bar */
@@ -105,31 +223,45 @@
   }
   .btn {
     padding: 7px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
-    background: var(--accent); color: #fff;
+    background: var(--accent); color: #fff; transition: filter .12s, background .12s;
   }
   .btn:hover { filter: brightness(1.08); }
   .btn.ghost { background: var(--sunken); color: var(--ink); border: 1px solid var(--line); }
-  .btn.ghost:hover { background: #EDF1F3; }
+  .btn.ghost:hover { background: var(--line-soft); filter: none; }
   .btn.good { background: var(--good); }
   .btn.quiet { background: transparent; color: var(--accent); padding: 6px 8px; }
-  .btn.quiet:hover { background: var(--accent-2); }
-  .btn[disabled] { opacity: .45; cursor: not-allowed; filter: none; }
+  .btn.quiet:hover { background: var(--accent-2); filter: none; }
+  .btn[disabled] { opacity: .4; cursor: not-allowed; filter: none; }
   .note { font-size: 11.5px; color: var(--muted); width: 100%; text-align: right; }
   .note.warn { color: var(--amber); font-weight: 600; }
 
   /* mic */
   .mic { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 16px 20px; }
+  .mic-controls { display: flex; align-items: center; gap: 9px; }
   .rec-btn {
-    display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 11px;
+    display: flex; align-items: center; gap: 9px; padding: 11px 18px; border-radius: 11px;
     background: var(--accent); color: #fff; font-weight: 600; font-size: 14px;
+    transition: background .15s, filter .12s;
   }
+  .rec-btn svg { width: 16px; height: 16px; flex: none; }
   .rec-btn.recording { background: var(--rec); }
-  .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .rec-btn.paused { background: var(--amber); }
+  .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
   .rec-btn.recording .rec-dot { animation: pulse 1.1s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .2 } }
   @media (prefers-reduced-motion: reduce) { .rec-btn.recording .rec-dot { animation: none } }
 
+  .pause-btn {
+    display: none; align-items: center; gap: 7px; padding: 10px 14px; border-radius: 11px;
+    background: var(--sunken); color: var(--ink); border: 1px solid var(--line);
+    font-weight: 600; font-size: 13px;
+  }
+  .pause-btn.show { display: flex; }
+  .pause-btn:hover { background: var(--line-soft); }
+  .pause-btn svg { width: 13px; height: 13px; }
+
   canvas { display: block; width: 100%; height: 46px; }
+  canvas.paused { opacity: .4; }
   .mic-meta { text-align: right; }
   .elapsed { font-family: var(--mono); font-size: 21px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .kbd {
@@ -141,7 +273,7 @@
   /* banner */
   .banner {
     display: none; align-items: center; gap: 12px; padding: 13px 18px;
-    background: var(--danger-bg); border: 1px solid #F0D5D5; border-radius: var(--radius); color: var(--danger);
+    background: var(--danger-bg); border: 1px solid var(--danger-line); border-radius: var(--radius); color: var(--danger);
   }
   .banner.show { display: flex; }
   .banner p { margin: 0; flex: 1; font-size: 13px; }
@@ -159,39 +291,55 @@
   .vgvox {
     display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700;
     color: var(--accent); background: var(--accent-2); padding: 3px 9px; border-radius: 20px;
+    transition: background .12s;
   }
-  .vgvox:hover { background: #D8EAEC; }
+  .vgvox:hover { background: var(--accent-3); }
   .vgvox.live { background: var(--rec); color: #fff; }
   .vgvox svg { width: 11px; height: 11px; }
 
   .editor {
     width: 100%; min-height: 62px; resize: vertical; font: inherit; font-size: 13.5px;
     line-height: 1.62; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--sunken); color: var(--ink);
+    background: var(--sunken); color: var(--ink); transition: border-color .12s, background .12s;
   }
   .editor:focus { outline: none; border-color: var(--accent); background: var(--card); }
-  .section.flagged .editor { border-color: #E8CBA4; background: #FEFAF3; }
+  .section.flagged .editor { border-color: var(--amber-line); background: var(--amber-bg); }
   .templated-note { font-size: 11px; color: var(--amber); margin: 4px 2px 0; }
 
   .reasons { margin: 6px 20px 14px; padding: 12px 14px; background: var(--amber-bg); border-radius: 11px; }
   .reasons h3 { margin: 0 0 5px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--amber); }
-  .reasons li { font-size: 12.5px; color: #7A5209; margin-bottom: 3px; }
+  .reasons li { font-size: 12.5px; color: var(--amber-ink); margin-bottom: 3px; }
   .reasons ul { margin: 0; padding-left: 17px; }
 
   .empty { padding: 40px 20px; text-align: center; color: var(--faint); }
   .empty b { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  .empty.small { padding: 22px 20px; font-size: 12.5px; }
 
-  /* footer */
-  .foot {
-    display: flex; align-items: center; gap: 10px; padding: 14px 22px;
-    border-top: 1px solid var(--line); background: var(--card);
+  /* Who the report is about. Above the sections and outside them, because it
+     came off the scan rather than out of the dictation -- so it is shown the
+     way a letterhead is shown, not the way an editable paragraph is.
+
+     Named for what it is rather than `.who`, which is the context bar's: the
+     two shared a class, the later rule won, and the patient's name at the top
+     of the page ended up inside a sunken box meant for the letterhead. */
+  .patient-block {
+    margin: 0 20px 4px; padding: 12px 16px; border-radius: 10px;
+    background: var(--sunken); border: 1px solid var(--line);
+    display: flex; align-items: flex-start; gap: 14px;
   }
-  .status { font-size: 12.5px; color: var(--muted); flex: 1; }
+  .patient-block pre {
+    margin: 0; flex: 1; font-family: var(--mono); font-size: 12.5px;
+    line-height: 1.6; white-space: pre-wrap; color: var(--ink);
+  }
+  .patient-block .from {
+    font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--faint); white-space: nowrap; padding-top: 2px;
+  }
 
   /* the report once it is signed off: still here, still on the page */
   .final {
     display: none; margin: 0 20px 16px; border-radius: 12px; overflow: hidden;
-    border: 1px solid #BFE0D3; background: var(--good-bg);
+    border: 1px solid var(--good-line); background: var(--good-bg);
   }
   .final.show { display: block; }
   .final-head {
@@ -203,11 +351,53 @@
     display: grid; place-items: center; font-size: 11px; flex: none;
   }
   .final pre {
-    margin: 0; padding: 14px 16px; background: var(--card); border-top: 1px solid #CDE6DA;
+    margin: 0; padding: 14px 16px; background: var(--card); border-top: 1px solid var(--good-line);
     font-family: var(--mono); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap;
     max-height: 320px; overflow: auto; color: var(--ink);
   }
   .final-path { font-family: var(--mono); font-size: 11px; color: var(--muted); font-weight: 400; }
+
+  /* ---------- history ---------- */
+  .hist-list { display: flex; flex-direction: column; padding: 2px 10px 12px; max-height: 300px; overflow-y: auto; }
+  .hist {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 11px; align-items: center;
+    padding: 9px 11px; border-radius: 10px; cursor: pointer; border: 1px solid transparent;
+    transition: background .12s;
+  }
+  .hist:hover { background: var(--sunken); }
+  .hist[aria-selected="true"] { background: var(--accent-2); border-color: var(--accent-3); }
+  .hist-kind {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
+    padding: 3px 7px; border-radius: 6px; text-transform: uppercase;
+  }
+  /* is-final rather than final: `.final` is the signed-off report panel a few
+     rules up, and it carries `display: none` until it is shown. The badge
+     matched it and vanished -- the same collision as `.who`, found the same
+     way, by looking at the thing rather than at the code. */
+  .hist-kind.is-final { background: var(--good-bg); color: var(--good); }
+  .hist-kind.is-draft { background: var(--amber-bg); color: var(--amber); }
+  .hist-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-when { font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; }
+
+  .hist-panel { display: none; margin: 0 20px 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .hist-panel.show { display: block; }
+  .hist-panel-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--sunken); font-size: 12.5px; font-weight: 600;
+  }
+  .hist-panel pre {
+    margin: 0; padding: 14px 16px; background: var(--card); border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap;
+    max-height: 340px; overflow: auto; color: var(--ink);
+  }
+
+  /* footer */
+  .foot {
+    display: flex; align-items: center; gap: 10px; padding: 14px 22px;
+    border-top: 1px solid var(--line); background: var(--card);
+  }
+  .status { font-size: 12.5px; color: var(--muted); flex: 1; }
 </style>
 </head>
 <body>
@@ -218,6 +408,17 @@
     <div class="brand">
       <div class="logo">VG</div>
       <div><b>VG Vox</b><span>Radiology reporting</span></div>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="themeBtn" title="Switch between light and dark">&#9681;</button>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path>
+      </svg>
+      <input class="search" id="caseSearch" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search name, ID or study" aria-label="Search patients">
+      <button class="search-clear" id="searchClear" title="Clear the search">&times;</button>
     </div>
 
     <div class="side-head">
@@ -237,7 +438,7 @@
       <!-- context bar -->
       <section class="card context">
         <div class="who">
-          <div class="avatar" id="avatar" style="background:#B6C2CB">–</div>
+          <div class="avatar" id="avatar" style="background:#B6C2CB">&ndash;</div>
           <div>
             <h1 id="patientName">No patient selected</h1>
             <div class="facts" id="facts"><span class="fact">Pick a case on the left</span></div>
@@ -253,10 +454,25 @@
 
       <!-- mic -->
       <section class="card mic">
-        <button class="rec-btn" id="recBtn"><span class="rec-dot"></span><span id="recText">Start dictation</span></button>
+        <div class="mic-controls">
+          <button class="rec-btn" id="recBtn" title="Start or stop dictating - the same as pressing the hotkey">
+            <span class="rec-dot"></span>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/>
+              <path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11Z"/>
+            </svg>
+            <span id="recText">Start dictation</span>
+          </button>
+          <button class="pause-btn" id="pauseBtn" title="Pause without ending the dictation">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="pauseIcon">
+              <rect x="7" y="5" width="4" height="14" rx="1"/><rect x="13" y="5" width="4" height="14" rx="1"/>
+            </svg>
+            <span id="pauseText">Pause</span>
+          </button>
+        </div>
         <div>
           <canvas id="wave"></canvas>
-          <div class="state-line" id="stateLine">Idle &middot; press <span class="kbd" id="hotkey">Ctrl+Win</span> anywhere</div>
+          <div class="state-line" id="stateLine">Idle &middot; press <span class="kbd">Ctrl+Win</span> anywhere</div>
         </div>
         <div class="mic-meta">
           <div class="elapsed" id="elapsed">00:00</div>
@@ -281,8 +497,8 @@
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11Z"/></svg>
             VG Vox &middot; whole report
           </button>
-          <button class="btn quiet" id="undoBtn">Undo</button>
-          <button class="btn quiet" id="redoBtn">Redo</button>
+          <button class="btn quiet" id="undoBtn" title="Undo the last edit (Ctrl+Z)" disabled>Undo</button>
+          <button class="btn quiet" id="redoBtn" title="Redo (Ctrl+Y)" disabled>Redo</button>
         </div>
         <div id="sections">
           <div class="empty"><b>No draft yet</b>Pick a patient, then dictate. The format comes from their scan.</div>
@@ -304,6 +520,28 @@
           <pre id="finalText"></pre>
         </div>
       </section>
+
+      <!-- history -->
+      <section class="card" id="historyCard">
+        <div class="report-head">
+          <h2>Previous reports</h2>
+          <span class="meta" id="historyCount">none yet</span>
+          <span class="spacer"></span>
+          <button class="btn quiet" id="historyRefresh" title="Look again on disk">Refresh</button>
+        </div>
+        <div class="hist-list" id="historyList"></div>
+
+        <div class="hist-panel" id="historyPanel">
+          <div class="hist-panel-head">
+            <span id="historyTitle"></span>
+            <span class="spacer"></span>
+            <button class="btn quiet" id="historyCopy">Copy</button>
+            <button class="btn quiet" id="historyReopen">Reopen as draft</button>
+            <button class="btn quiet" id="historyClose">Close</button>
+          </div>
+          <pre id="historyText"></pre>
+        </div>
+      </section>
     </div>
 
     <footer class="foot">
@@ -318,12 +556,44 @@
 <script>
 const $ = id => document.getElementById(id);
 const api = {
-  get: n => fetch('/api/' + n).then(r => r.json()),
+  get: n => fetch('/api/' + n).then(r => {
+    if (!r.ok) throw new Error(`/api/${n} returned ${r.status}`);
+    return r.json();
+  }),
   post: (n, b) => fetch('/api/' + n, {method: 'POST', headers: {'Content-Type': 'application/json'},
                                       body: JSON.stringify(b || {})}).then(r => r.json()),
 };
 
 let draftVersion = -1, editing = new Map(), currentDraft = null, dictatingInto = null;
+let pollFailures = 0;
+let allCases = [], caseFilter = '';
+let historyItems = [], openHistoryId = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const setStatus = t => { $('status').textContent = t; };
+
+/* ---------- theme --------------------------------------------------------
+   Stored per viewer, and every read and write is guarded: a browser with site
+   data switched off throws on the accessor itself rather than returning null,
+   and a dashboard that will not load because it could not remember a colour
+   is a bad trade. */
+function storedTheme() {
+  try { return localStorage.getItem('vgvox-theme'); } catch (e) { return null; }
+}
+function applyTheme(mode) {
+  if (mode) document.documentElement.setAttribute('data-theme', mode);
+  else document.documentElement.removeAttribute('data-theme');
+  try {
+    if (mode) localStorage.setItem('vgvox-theme', mode);
+    else localStorage.removeItem('vgvox-theme');
+  } catch (e) { /* nothing to remember it with; the page still works */ }
+}
+function currentlyDark() {
+  const set = document.documentElement.getAttribute('data-theme');
+  if (set) return set === 'dark';
+  return matchMedia('(prefers-color-scheme: dark)').matches;
+}
+applyTheme(storedTheme());
 
 /* ---------- avatars: a stable colour per patient, not a random one ------- */
 const AVATAR_HUES = ['#3E7C9B','#7A5EA8','#2F8069','#A2653C','#9B4A6B','#4A6DA8','#2F7F8C','#8A6A2E'];
@@ -336,10 +606,45 @@ const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w 
 /* ---------- cases -------------------------------------------------------- */
 async function loadCases() {
   const {cases} = await api.get('cases');
-  $('caseCount').textContent = cases.length;
+  allCases = cases || [];
+  renderCases();
+}
+
+/* Matched against everything visible in the row, because "the CT one" and
+   "TEST-004" and "Sunita" are all the same act of looking for a patient.
+   Every term must match, so "sunita ct" narrows rather than widens. */
+function matches(c, terms) {
+  const hay = [c.name, c.id, c.study, c.modality, c.body_part, c.referrer]
+    .filter(Boolean).join(' ').toLowerCase();
+  return terms.every(t => hay.includes(t));
+}
+
+function highlight(text, terms) {
+  let out = esc(text || '');
+  for (const t of terms) {
+    if (!t) continue;
+    const re = new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+    out = out.replace(re, '<mark>$1</mark>');
+  }
+  return out;
+}
+
+function renderCases() {
+  const terms = caseFilter.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = terms.length ? allCases.filter(c => matches(c, terms)) : allCases;
+
+  $('caseCount').textContent = terms.length ? `${shown.length}/${allCases.length}` : String(allCases.length);
+  $('searchClear').classList.toggle('show', !!caseFilter);
+
   const box = $('cases');
   box.innerHTML = '';
-  for (const c of cases) {
+  if (!shown.length) {
+    box.innerHTML = terms.length
+      ? '<div class="empty small">No patient matches that.</div>'
+      : '<div class="empty small">The worklist is empty.</div>';
+    return;
+  }
+  for (const c of shown) {
     const el = document.createElement('div');
     el.className = 'case';
     el.setAttribute('role', 'option');
@@ -348,8 +653,8 @@ async function loadCases() {
     el.innerHTML = `
       <div class="avatar" style="background:${hueFor(c.id || c.name)}">${initials(c.name)}</div>
       <div style="min-width:0">
-        <div class="case-name">${esc(c.name || c.id)}</div>
-        <div class="case-sub">${esc(c.study || [c.modality, c.body_part].filter(Boolean).join(' '))}</div>
+        <div class="case-name">${highlight(c.name || c.id, terms)}</div>
+        <div class="case-sub">${highlight(c.study || [c.modality, c.body_part].filter(Boolean).join(' '), terms)}</div>
       </div>
       <span class="chip ${esc(c.modality)}">${esc(c.modality || '—')}</span>`;
     const pick = async () => { await api.post('select', {patient_id: c.id}); await Promise.all([loadCases(), loadContext()]); };
@@ -358,14 +663,12 @@ async function loadCases() {
     box.appendChild(el);
   }
 }
-const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 
 /* ---------- context bar -------------------------------------------------- */
 async function loadContext() {
   const ctx = await api.get('context');
   const s = ctx.study || {};
-  const name = s.patient_name || 'No patient selected';
-  $('patientName').textContent = name;
+  $('patientName').textContent = s.patient_name || 'No patient selected';
   $('avatar').textContent = initials(s.patient_name);
   $('avatar').style.background = hueFor(s.patient_id || s.patient_name || '');
 
@@ -396,28 +699,22 @@ async function loadContext() {
   else { note.textContent = ctx.source ? `from ${ctx.source}` : ''; note.className = 'note'; }
 }
 
-$('confirmFormat').onclick = async () => {
-  await api.post('format', {template_id: $('formatSelect').value});
-  $('formatNote').textContent = 'confirmed'; $('formatNote').className = 'note';
-};
-$('formatSelect').onchange = async () => {
-  await api.post('format', {template_id: $('formatSelect').value});
-  $('formatNote').textContent = 'chosen by you'; $('formatNote').className = 'note';
-  if (currentDraft) { setStatus('Rebuilding in the new format…'); api.post('regenerate', {template_id: $('formatSelect').value}); }
-};
-$('reloadCases').onclick = () => { loadCases(); loadContext(); setStatus('Worklist reloaded'); };
-
 /* ---------- waveform ----------------------------------------------------- */
 const cvs = $('wave'), ctx2d = cvs.getContext('2d');
-function drawWave(levels, live) {
+function drawWave(levels, live, paused) {
   const dpr = devicePixelRatio || 1;
   const w = cvs.clientWidth, h = cvs.clientHeight;
   if (cvs.width !== w * dpr) { cvs.width = w * dpr; cvs.height = h * dpr; }
   ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx2d.clearRect(0, 0, w, h);
   const n = levels.length, step = w / n, mid = h / 2;
+  // Read off the stylesheet so the meter follows the theme, rather than being
+  // a light-mode grey drawn onto a dark card.
+  const css = getComputedStyle(document.documentElement);
   ctx2d.lineCap = 'round';
-  ctx2d.strokeStyle = live ? '#C62828' : '#CBD5DB';
+  ctx2d.strokeStyle = (paused ? css.getPropertyValue('--amber')
+                     : live   ? css.getPropertyValue('--rec')
+                              : css.getPropertyValue('--wave')).trim();
   ctx2d.lineWidth = Math.max(2, step * .5);
   for (let i = 0; i < n; i++) {
     // Square-rooted because raw RMS spends most of its range near zero, and a
@@ -430,33 +727,88 @@ function drawWave(levels, live) {
 
 /* ---------- polling ------------------------------------------------------ */
 async function poll() {
+  let st = null;
+
+  // 1. Ask. This is the only part whose failure means the app is unreachable.
   try {
-    const st = await api.get('state');
-    const rec = st.state === 'recording';
-    drawWave(st.levels || [], rec);
-    $('hotkey').textContent = st.hotkey || 'Ctrl+Win';
-    $('recBtn').className = 'rec-btn' + (rec ? ' recording' : '');
-    $('recText').textContent = rec ? 'Stop and report' : 'Start dictation';
-    const secs = Math.floor(st.elapsed || 0);
-    $('elapsed').textContent = `${String(Math.floor(secs / 60)).padStart(2,'0')}:${String(secs % 60).padStart(2,'0')}`;
-    $('elapsed').style.color = rec ? '#C62828' : '';
-
-    dictatingInto = st.dictating_into || null;
-    document.querySelectorAll('.vgvox').forEach(b => b.classList.remove('live'));
-    if (rec && dictatingInto) {
-      const b = document.querySelector(`.vgvox[data-section="${dictatingInto}"]`);
-      if (b) b.classList.add('live');
+    st = await api.get('state');
+    if (pollFailures) { pollFailures = 0; hideError(); }
+  } catch (e) {
+    // Not silent. Swallowing every error is what hid two separate bugs here
+    // for as long as they existed. One dropped poll is normal while the CPU
+    // is busy; several in a row is worth saying out loud, and the next
+    // successful poll takes the message away again.
+    if (++pollFailures === 12) {
+      showError('Lost contact with VG Vox. Retrying… (the report is safe; the app is busy or has stopped)');
     }
-    $('stateLine').innerHTML = rec
-      ? (dictatingInto ? `Recording into <b>${esc(dictatingInto)}</b>` : 'Recording &middot; press again to stop')
-      : st.state === 'busy' ? 'Building the report…'
-      : `Idle &middot; press <span class="kbd">${esc(st.hotkey || 'Ctrl+Win')}</span> anywhere`;
-    $('micNote').textContent = rec ? 'listening' : st.state === 'busy' ? 'working' : 'ready';
+  }
 
-    if (st.error) showError(st.error); else hideError();
-    showFinal(st.finalized);
-    if (st.draft_version !== draftVersion) { draftVersion = st.draft_version; await loadDraft(); }
-  } catch (e) { /* the app is closing, or the page is */ }
+  if (st) {
+    // 2. How the page looks. None of it is why the page exists.
+    //
+    // In its own try, because it used to share one with the draft fetch
+    // below -- and an element it wrote to was a child of one it rewrote three
+    // lines later. The first poll destroyed it, every poll after that threw
+    // on a null before reaching the draft, and a finished report never
+    // arrived on screen. A report must not be hostage to a timer.
+    try {
+      const rec = st.state === 'recording';
+      const paused = rec && !!st.paused;
+      drawWave(st.levels || [], rec && !paused, paused);
+      cvs.classList.toggle('paused', paused);
+
+      $('recBtn').className = 'rec-btn' + (rec ? (paused ? ' paused' : ' recording') : '');
+      $('recText').textContent = rec ? 'Stop and report' : 'Start dictation';
+      $('pauseBtn').classList.toggle('show', rec);
+      $('pauseText').textContent = paused ? 'Resume' : 'Pause';
+      $('pauseIcon').innerHTML = paused
+        ? '<path d="M8 5v14l11-7z"/>'
+        : '<rect x="7" y="5" width="4" height="14" rx="1"/><rect x="13" y="5" width="4" height="14" rx="1"/>';
+
+      const secs = Math.floor(st.elapsed || 0);
+      $('elapsed').textContent = `${String(Math.floor(secs / 60)).padStart(2,'0')}:${String(secs % 60).padStart(2,'0')}`;
+      $('elapsed').style.color = paused ? 'var(--amber)' : rec ? 'var(--rec)' : '';
+
+      dictatingInto = st.dictating_into || null;
+      document.querySelectorAll('.vgvox').forEach(b => b.classList.remove('live'));
+      if (rec && dictatingInto) {
+        const b = document.querySelector(`.vgvox[data-section="${dictatingInto}"]`);
+        if (b) b.classList.add('live');
+      }
+      $('stateLine').innerHTML = paused
+        ? 'Paused &middot; nothing is being recorded &middot; Resume picks up where you stopped'
+        : rec
+        ? (dictatingInto ? `Recording into <b>${esc(dictatingInto)}</b>` : 'Recording &middot; press again to stop')
+        : st.state === 'busy' ? 'Building the report&hellip;'
+        : `Idle &middot; press <span class="kbd">${esc(st.hotkey || 'Ctrl+Win')}</span> anywhere`;
+      $('micNote').textContent = paused ? 'paused' : rec ? 'listening'
+                               : st.state === 'busy' ? 'working' : 'ready';
+
+      if (st.error) showError(st.error); else if (!pollFailures) hideError();
+      showFinal(st.finalized);
+    } catch (e) {
+      console.error('poll: display update failed', e);
+    }
+
+    // 3. The report. Runs whether or not any of the above did.
+    //
+    // The version is committed only once the draft has been fetched and
+    // drawn. It used to be assigned first, so a single failed fetch marked
+    // that version as loaded and the page never asked again -- and a finished
+    // report sat on the server behind the words "No draft yet" until the app
+    // was restarted. It failed at exactly the wrong moment, too: the draft
+    // appears the instant llama.cpp finishes, having just held every core for
+    // half a minute while this page polled eight times a second.
+    try {
+      if (st.draft_version !== draftVersion) {
+        await loadDraft();
+        draftVersion = st.draft_version;
+      }
+    } catch (e) {
+      console.error('poll: draft fetch failed, will retry', e);
+    }
+  }
+
   setTimeout(poll, 120);
 }
 
@@ -474,6 +826,17 @@ async function loadDraft() {
   }
 
   box.innerHTML = '';
+
+  // The patient block. Read-only on purpose: it is the scan header, and the
+  // failure it guards against -- a report filed against the wrong patient --
+  // is not one that letting someone retype a name would catch.
+  if (draft.header) {
+    const who = document.createElement('div');
+    who.className = 'patient-block';
+    who.innerHTML = `<pre>${esc(draft.header)}</pre><span class="from">from the scan</span>`;
+    box.appendChild(who);
+  }
+
   for (const s of draft.sections) {
     const wrap = document.createElement('div');
     wrap.className = 'section' + (s.flagged ? ' flagged' : '');
@@ -487,17 +850,28 @@ async function loadDraft() {
           VG Vox
         </button>
       </div>
-      <textarea class="editor" data-section="${esc(s.id)}" rows="3"></textarea>
+      <textarea class="editor" data-section="${esc(s.id)}" rows="3" spellcheck="true"></textarea>
       ${s.templated.length ? `<p class="templated-note">${s.templated.length} line(s) here are the department's standard wording, not your dictation</p>` : ''}`;
     const ta = wrap.querySelector('textarea');
     ta.value = editing.get(s.id) ?? s.text;
-    ta.oninput = () => { editing.set(s.id, ta.value); autoGrow(ta); };
+    ta.oninput = () => { editing.set(s.id, ta.value); autoGrow(ta); noteEdit(); };
     box.appendChild(wrap);
     autoGrow(ta);
   }
   box.querySelectorAll('.vgvox[data-section]').forEach(b => {
     b.onclick = () => { api.post('dictate', {section: b.dataset.section}); setStatus(`Dictating into ${b.dataset.section}…`); };
   });
+
+  // The bar above the report reads the worklist patient, and the report may
+  // not have been built in that patient's format -- a dictated MRI against a
+  // CT chest study is built as MR and the bar went on saying CT Format, with
+  // an MR report underneath it. Whatever the report is actually in is what
+  // the doctor is about to sign, so that is what is shown.
+  const sel = $('formatSelect');
+  if (draft.template_id && sel.value !== draft.template_id
+      && [...sel.options].some(o => o.value === draft.template_id)) {
+    sel.value = draft.template_id;
+  }
 
   $('reportMeta').textContent =
     `${draft.template_name || ''} · ${draft.elapsed}s · ` +
@@ -507,27 +881,197 @@ async function loadDraft() {
   $('reasons').style.display = reasons.length ? 'block' : 'none';
   $('reasonList').innerHTML = reasons.map(r => `<li>${esc(r)}</li>`).join('');
   $('insertBtn').disabled = $('saveBtn').disabled = $('finalizeBtn').disabled = false;
+
+  resetEditHistory();
 }
 function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(62, ta.scrollHeight + 2) + 'px'; }
 
-/* ---------- actions ------------------------------------------------------ */
+/* ---------- undo / redo --------------------------------------------------
+   A real stack of snapshots. These buttons used to call
+   document.execCommand('undo'), which is deprecated, does nothing to a
+   textarea whose value was set from script, and so did nothing here at all --
+   the report had an Undo and a Redo that were decoration.
+
+   Snapshots cover every section at once rather than one box each, because a
+   doctor who moves a sentence from Findings to Impression has made one edit
+   in two places and expects one Undo to put it back. */
+let undoStack = [], redoStack = [], editTimer = null;
+
 const collect = () => Object.fromEntries([...document.querySelectorAll('.editor')].map(t => [t.dataset.section, t.value]));
-const setStatus = t => { $('status').textContent = t; };
+const snapshot = () => JSON.stringify(collect());
+
+function resetEditHistory() {
+  undoStack = [snapshot()];
+  redoStack = [];
+  refreshUndoButtons();
+}
+function noteEdit() {
+  // Debounced, so a sentence typed letter by letter is one undo step and not
+  // forty.
+  clearTimeout(editTimer);
+  editTimer = setTimeout(() => {
+    const now = snapshot();
+    if (undoStack[undoStack.length - 1] === now) return;
+    undoStack.push(now);
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack = [];
+    refreshUndoButtons();
+  }, 450);
+}
+function applySnapshot(json) {
+  const sections = JSON.parse(json);
+  for (const ta of document.querySelectorAll('.editor')) {
+    const value = sections[ta.dataset.section] ?? '';
+    ta.value = value;
+    editing.set(ta.dataset.section, value);
+    autoGrow(ta);
+  }
+}
+function refreshUndoButtons() {
+  $('undoBtn').disabled = undoStack.length < 2;
+  $('redoBtn').disabled = !redoStack.length;
+}
+function undo() {
+  clearTimeout(editTimer);
+  if (undoStack.length < 2) return;
+  redoStack.push(undoStack.pop());
+  applySnapshot(undoStack[undoStack.length - 1]);
+  refreshUndoButtons();
+  setStatus('Undone');
+}
+function redo() {
+  clearTimeout(editTimer);
+  if (!redoStack.length) return;
+  const next = redoStack.pop();
+  undoStack.push(next);
+  applySnapshot(next);
+  refreshUndoButtons();
+  setStatus('Redone');
+}
+
+/* ---------- history ------------------------------------------------------ */
+async function loadHistory() {
+  let items = [];
+  try { ({history: items} = await api.get('history')); } catch (e) { return; }
+  historyItems = items || [];
+
+  $('historyCount').textContent = historyItems.length
+    ? `${historyItems.length} saved on this machine`
+    : 'none yet';
+
+  const box = $('historyList');
+  box.innerHTML = '';
+  if (!historyItems.length) {
+    box.innerHTML = '<div class="empty small">Reports you save or finalise will be listed here.</div>';
+    return;
+  }
+  for (const h of historyItems) {
+    const el = document.createElement('div');
+    el.className = 'hist';
+    el.setAttribute('role', 'option');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-selected', h.id === openHistoryId ? 'true' : 'false');
+    el.innerHTML = `
+      <span class="hist-kind is-${esc(h.kind)}">${h.kind === 'final' ? 'Final' : 'Draft'}</span>
+      <div style="min-width:0">
+        <div class="hist-name">${esc(h.patient)}</div>
+        <div class="hist-sub">${esc([h.examination, h.format].filter(Boolean).join(' · '))}</div>
+      </div>
+      <span class="hist-when">${esc(whenLabel(h.when))}</span>`;
+    const open = () => openHistory(h.id);
+    el.onclick = open;
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+    box.appendChild(el);
+  }
+}
+
+/* "16:48" for today, "21 Aug 16:48" before that. A column of identical full
+   timestamps is harder to scan than the one part that differs. */
+function whenLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).slice(0, 16).replace('T', ' ');
+  const hhmm = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  if (d.toDateString() === new Date().toDateString()) return hhmm;
+  return `${d.getDate()} ${d.toLocaleString(undefined, {month: 'short'})} ${hhmm}`;
+}
+
+async function openHistory(id) {
+  const item = await api.post('history-item', {id});
+  if (item.error) { setStatus(item.error); return; }
+  openHistoryId = id;
+  const study = item.study || {};
+  $('historyTitle').textContent =
+    `${item.kind === 'final' ? 'Finalised' : 'Draft'} · ${study.patient_name || study.patient_id || 'report'}`
+    + (item.template_name ? ` · ${item.template_name}` : '');
+  $('historyText').textContent = item.text || '(empty)';
+  $('historyReopen').style.display = item.reopenable ? '' : 'none';
+  $('historyPanel').classList.add('show');
+  $('historyPanel').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  loadHistory();
+}
+
+/* ---------- actions ------------------------------------------------------ */
+$('themeBtn').onclick = () => {
+  applyTheme(currentlyDark() ? 'light' : 'dark');
+  setStatus(currentlyDark() ? 'Dark mode' : 'Light mode');
+};
+$('caseSearch').oninput = e => { caseFilter = e.target.value; renderCases(); };
+$('caseSearch').onkeydown = e => {
+  if (e.key === 'Escape') { e.target.value = ''; caseFilter = ''; renderCases(); }
+  // One patient left and Enter picks it: the point of having typed a name.
+  if (e.key === 'Enter') {
+    const rows = $('cases').querySelectorAll('.case');
+    if (rows.length === 1) rows[0].click();
+  }
+};
+$('searchClear').onclick = () => { $('caseSearch').value = ''; caseFilter = ''; renderCases(); $('caseSearch').focus(); };
+
+$('confirmFormat').onclick = async () => {
+  await api.post('format', {template_id: $('formatSelect').value});
+  $('formatNote').textContent = 'confirmed'; $('formatNote').className = 'note';
+};
+$('formatSelect').onchange = async () => {
+  await api.post('format', {template_id: $('formatSelect').value});
+  $('formatNote').textContent = 'chosen by you'; $('formatNote').className = 'note';
+  if (currentDraft) { setStatus('Rebuilding in the new format…'); api.post('regenerate', {template_id: $('formatSelect').value}); }
+};
+$('reloadCases').onclick = () => { loadCases(); loadContext(); setStatus('Worklist reloaded'); };
 
 $('recBtn').onclick = () => api.post('record');
+$('pauseBtn').onclick = async () => {
+  const r = await api.post('pause');
+  if (r.error) setStatus(r.error);
+};
 $('dictateAll').onclick = () => { api.post('dictate', {section: null}); setStatus('Dictating a new report…'); };
-$('undoBtn').onclick = () => document.execCommand('undo');
-$('redoBtn').onclick = () => document.execCommand('redo');
+$('undoBtn').onclick = undo;
+$('redoBtn').onclick = redo;
 $('retryBtn').onclick = () => { hideError(); api.post('regenerate', {template_id: $('formatSelect').value}); setStatus('Retrying…'); };
 $('dismissBtn').onclick = () => { hideError(); api.post('dismiss-error'); };
+
+$('historyRefresh').onclick = () => { loadHistory(); setStatus('History reloaded'); };
+$('historyClose').onclick = () => { $('historyPanel').classList.remove('show'); openHistoryId = null; loadHistory(); };
+$('historyCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('historyText').textContent); setStatus('Copied to the clipboard'); }
+  catch (e) { setStatus('Could not reach the clipboard; select the text and copy it'); }
+};
+$('historyReopen').onclick = async () => {
+  const r = await api.post('history-open', {id: openHistoryId});
+  if (r.error) { setStatus(r.error); return; }
+  editing.clear();
+  $('historyPanel').classList.remove('show');
+  openHistoryId = null;
+  setStatus(`Reopened as a draft — ${r.template_name || 'report'}`);
+};
 
 $('finalizeBtn').onclick = async () => {
   const r = await api.post('finalize', {sections: collect()});
   setStatus(r.error ? r.error : `Finalised — ${r.characters} characters saved`);
+  if (!r.error) loadHistory();
 };
 $('copyFinal').onclick = async () => {
   try { await navigator.clipboard.writeText($('finalText').textContent); setStatus('Copied to the clipboard'); }
-  catch { setStatus('Could not reach the clipboard; select the text and copy it'); }
+  catch (e) { setStatus('Could not reach the clipboard; select the text and copy it'); }
 };
 $('reopenFinal').onclick = () => { $('final').classList.remove('show'); lastFinal = null; setStatus('Editing again — finalise when you are done'); };
 
@@ -538,6 +1082,7 @@ $('insertBtn').onclick = async () => {
 $('saveBtn').onclick = async () => {
   const r = await api.post('save', {sections: collect()});
   setStatus(r.error ? r.error : `Saved to ${r.path}`);
+  if (!r.error) loadHistory();
 };
 
 let lastFinal = null;
@@ -553,17 +1098,25 @@ function showFinal(f) {
   $('finalText').textContent = f.text || '';
   $('final').classList.add('show');
   $('final').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  loadHistory();
 }
 
 function showError(msg) { $('bannerText').textContent = msg; $('banner').classList.add('show'); }
 function hideError() { $('banner').classList.remove('show'); }
 
 document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '');
+  const key = (e.key || '').toLowerCase();
   if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); $('finalizeBtn').click(); }
-  if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); $('saveBtn').click(); }
+  if (e.ctrlKey && key === 's') { e.preventDefault(); $('saveBtn').click(); }
+  if (e.ctrlKey && key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  if (e.ctrlKey && (key === 'y' || (e.shiftKey && key === 'z'))) { e.preventDefault(); redo(); }
+  // Ctrl+F is already what a doctor presses to look for a name.
+  if (e.ctrlKey && key === 'f') { e.preventDefault(); $('caseSearch').focus(); $('caseSearch').select(); }
+  if (e.key === 'Escape' && !typing) { $('historyPanel').classList.remove('show'); hideError(); }
 });
 
-loadCases(); loadContext(); poll();
+loadCases(); loadContext(); loadHistory(); poll();
 </script>
 </body>
 </html>
