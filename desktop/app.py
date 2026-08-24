@@ -79,6 +79,16 @@ class DictationApp:
         self.layout = _env("DESKTOP_LAYOUT", "on").lower() in ("on", "1", "true", "yes")
 
         self.state = IDLE
+        # False until the models have finished loading. The hotkey is armed by
+        # the message loop about twenty seconds before that happens, and every
+        # press in the gap used to advance the state machine anyway: the
+        # transition runs on the hook thread while the worker is still inside
+        # warm(), so nothing was there to say no. Two presses queued a start and
+        # a stop, which then replayed back to back the moment loading finished
+        # -- a quarter-second recording, "no speech in 0.0s", and nothing to
+        # show for a dictation the doctor had already spoken out loud.
+        self.ready = False
+        self._told_loading = 0.0        # so nine impatient presses are one balloon
         # Read by the dashboard, written here. Single assignments of immutable
         # values, so a reader on another thread sees one or the other and never
         # half of either.
@@ -514,6 +524,16 @@ class DictationApp:
         So: one fast API call to note the target window, a state transition, and
         a token on the queue. Everything else belongs to the worker.
         """
+        if not self.ready:
+            # Turned away, not remembered. A press that is queued and replayed
+            # later is worse than one refused now: by the time it fires the
+            # doctor has moved on, and the recording it starts captures the
+            # wrong moment -- or, if they pressed twice, starts and stops
+            # inside the same quarter second and captures nothing at all.
+            log.info("still loading; hotkey ignored")
+            self._loading_notice()
+            return
+
         with self._lock:
             state = self.state
             if state == IDLE:
@@ -534,6 +554,24 @@ class DictationApp:
             # Pressing the hotkey again while a note is transcribing is almost
             # always impatience, not a request for a second dictation.
             log.info("busy; ignoring hotkey")
+
+    def _loading_notice(self) -> None:
+        """Tell them it is coming up, at most once every few seconds.
+
+        Called from the hook callback, so it must not block: tray.notify only
+        puts a tuple on a queue and posts a message, which is why it is safe
+        here and opening the microphone was not.
+        """
+        import time
+
+        now = time.time()
+        if now - self._told_loading < 5.0:
+            return
+        self._told_loading = now
+        self.tray.notify("VG Vox is still starting",
+                         "The speech model is still loading. This takes about "
+                         "twenty seconds after launch -- the hotkey will work "
+                         "as soon as the tray icon stops spinning.")
 
     def _start_recording(self) -> None:
         if self._target:
@@ -559,6 +597,7 @@ class DictationApp:
         try:
             pipeline.warm()
             refine.warm()
+            self.ready = True
             self.tray.set_state(IDLE, f"VG Vox - {pipeline.describe()}")
         except Exception as exc:
             log.exception("model failed to load")
